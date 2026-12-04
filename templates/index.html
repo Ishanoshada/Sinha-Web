@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1B1D22">
+  <meta name="description" content="Sinha Web - a Sinhala-script cryptographic toolkit for authenticated encryption, hashing, MACs and keyed checksums, with keys, ciphertext and hashes rendered as 64-letter Sinhala text.">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Sinha Web - Sinhala Cryptographic Toolkit</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%81%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-badge" lang="si" aria-hidden="true">සිංහ</span>
+        <div>
+          <h1>Sinha Web</h1>
+          <p class="subtitle">v{{ sinha_version }} · 512-bit SPN · Sponge AEAD · 64-Letter Sinhala Encoding</p>
+        </div>
+      </div>
+      <div class="row-gap">
+        <button type="button" id="btn-wipe-secrets" class="btn-secondary" title="Clear all keys, passwords, and outputs from this page">Wipe Secrets</button>
+        <div class="security-pill" title="CSRF, CSP, Origin Check, Rate Limit, Strict Cookies, No-Store enabled">
+          Web Security Active
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="notice-banner" role="note">
+      <strong>Security Notice:</strong> Stateless processing: keys, passwords, and plaintexts are never logged or stored on the server.
+      For real secrets, prefer <strong>Key Mode</strong> (256-bit) or <strong>Dual Mode</strong>; browser Password Mode defaults to reduced KDF cost (<code>logn &le; {{ max_logn }}</code>) to keep HTTP requests responsive.
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Sinha Toolkit Sections">
+      <button class="tab active" data-tab="cipher" role="tab" aria-selected="true">Encrypt / Decrypt</button>
+      <button class="tab" data-tab="files" role="tab" aria-selected="false">File Vault</button>
+      <button class="tab" data-tab="keys" role="tab" aria-selected="false">Keys &amp; Password</button>
+      <button class="tab" data-tab="hash" role="tab" aria-selected="false">Hash &amp; MAC</button>
+      <button class="tab" data-tab="rollcheck" role="tab" aria-selected="false">Roll &amp; GF(2⁶) Check</button>
+      <button class="tab" data-tab="docs-cipher" role="tab" aria-selected="false">Docs: Encrypt &amp; Decrypt</button>
+      <button class="tab" data-tab="docs-math" role="tab" aria-selected="false">Docs: Hash &amp; Math</button>
+      <button class="tab" data-tab="docs-api" role="tab" aria-selected="false">API Docs</button>
+    </nav>
+
+    <div id="global-status" class="status-bar hidden" role="status" aria-live="polite"></div>
+
+    <!-- Tab 1: Encrypt / Decrypt -->
+    <section id="tab-cipher" class="panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Authenticated Encryption</h2>
+          <form id="encrypt-form" method="post" autocomplete="off" class="stack">
+            <label>Mode
+              <select id="enc-mode">
+                <option value="key">Key Mode (256-bit Sinhala key, instant)</option>
+                <option value="password">Password Mode (ROMix KDF)</option>
+                <option value="dual">Dual Mode (Password + Key)</option>
+              </select>
+            </label>
+
+            <div id="enc-key-group" class="stack">
+              <div class="row-between">
+                <label for="enc-key">44-Letter Sinhala Key</label>
+                <button type="button" id="btn-fill-key" class="btn-ghost">Generate Key</button>
+              </div>
+              <input id="enc-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste 44-letter Sinhala key...">
+            </div>
+
+            <div id="enc-pw-group" class="stack hidden">
+              <div class="row-between">
+                <label for="enc-pw">Password / Passphrase</label>
+                <button type="button" id="btn-fill-pw" class="btn-ghost">Generate Passphrase</button>
+              </div>
+              <input id="enc-pw" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Strong password or passphrase...">
+              <div class="grid-3">
+                <label>KDF logn (8–{{ max_logn }})
+                  <input id="enc-logn" type="number" min="8" max="{{ max_logn }}" value="10">
+                </label>
+                <label>Passes (1–{{ max_passes }})
+                  <input id="enc-passes" type="number" min="1" max="{{ max_passes }}" value="1">
+                </label>
+                <label>Group size
+                  <input id="enc-group" type="number" min="0" max="64" value="8">
+                </label>
+              </div>
+              <div class="row-gap">
+                <label class="checkbox-label">
+                  <input id="enc-lowcost" type="checkbox" checked>
+                  Web fast KDF (<code>unsafe_low_cost</code>)
+                </label>
+                <label class="checkbox-label">
+                  <input id="enc-allowweak" type="checkbox">
+                  Allow weak password
+                </label>
+              </div>
+            </div>
+
+            <label>Plaintext
+              <textarea id="enc-plaintext" rows="5" placeholder="Enter UTF-8 or Sinhala message (e.g. ආයුබෝවන්, Hello!)"></textarea>
+            </label>
+
+            <button type="submit" class="btn-primary">Encrypt</button>
+          </form>
+
+          <div class="output-box stack">
+            <div class="row-between">
+              <span class="label-sm">Sinhala Ciphertext Output</span>
+              <div class="row-gap">
+                <button type="button" id="btn-send-to-dec" class="btn-ghost">Send to Decrypt &rarr;</button>
+                <button type="button" class="btn-ghost copy-btn" data-target="enc-output">Copy</button>
+              </div>
+            </div>
+            <textarea id="enc-output" rows="4" readonly placeholder="Encrypted Sinhala ciphertext will appear here..."></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Authenticated Decryption</h2>
+          <form id="decrypt-form" method="post" autocomplete="off" class="stack">
+            <label>Mode
+              <select id="dec-mode">
+                <option value="key">Key Mode</option>
+                <option value="password">Password Mode</option>
+                <option value="dual">Dual Mode (Password + Key)</option>
+              </select>
+            </label>
+
+            <div id="dec-key-group" class="stack">
+              <label for="dec-key">44-Letter Sinhala Key</label>
+              <input id="dec-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste 44-letter Sinhala key...">
+            </div>
+
+            <div id="dec-pw-group" class="stack hidden">
+              <label for="dec-pw">Password / Passphrase</label>
+              <input id="dec-pw" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="off" placeholder="Password used during encryption...">
+              <div class="grid-2">
+                <label>KDF logn (8–{{ max_logn }})
+                  <input id="dec-logn" type="number" min="8" max="{{ max_logn }}" value="10">
+                </label>
+                <label>Passes (1–{{ max_passes }})
+                  <input id="dec-passes" type="number" min="1" max="{{ max_passes }}" value="1">
+                </label>
+              </div>
+              <label class="checkbox-label">
+                <input id="dec-lowcost" type="checkbox" checked>
+                Web fast KDF (<code>unsafe_low_cost</code>)
+              </label>
+            </div>
+
+            <label>Sinhala Ciphertext
+              <textarea id="dec-ciphertext" rows="5" placeholder="Paste Sinhala ciphertext..."></textarea>
+            </label>
+
+            <button type="submit" class="btn-primary">Verify Tag &amp; Decrypt</button>
+          </form>
+
+          <div class="output-box stack">
+            <div class="row-between">
+              <span class="label-sm">Verified Plaintext</span>
+              <button type="button" class="btn-ghost copy-btn" data-target="dec-output">Copy</button>
+            </div>
+            <textarea id="dec-output" rows="4" readonly placeholder="Decrypted plaintext will appear here..."></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: File Vault -->
+    <section id="tab-files" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Encrypt File</h2>
+          <p class="muted">Max upload size: {{ max_upload_mb }} MiB. Files are encrypted in memory and returned as <code>.sinha.txt</code>.</p>
+          <form id="file-encrypt-form" method="post" autocomplete="off" class="stack">
+            <label>Select File
+              <input id="file-enc-input" type="file" required>
+            </label>
+            <label>Mode
+              <select id="file-enc-mode">
+                <option value="key">Key Mode</option>
+                <option value="password">Password Mode</option>
+                <option value="dual">Dual Mode</option>
+              </select>
+            </label>
+            <div id="file-enc-key-wrap" class="stack">
+              <div class="row-between">
+                <label for="file-enc-key">44-Letter Sinhala Key</label>
+                <button type="button" id="btn-file-enc-genkey" class="btn-ghost">Generate Key</button>
+              </div>
+              <input id="file-enc-key" type="text" autocomplete="off" placeholder="44-letter Sinhala key...">
+            </div>
+            <label id="file-enc-pw-wrap" class="hidden">Password
+              <input id="file-enc-pw" type="password" autocomplete="new-password" placeholder="Password...">
+            </label>
+            <button type="submit" class="btn-primary">Encrypt &amp; Download</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Decrypt File</h2>
+          <p class="muted">Upload a <code>.sinha.txt</code> ciphertext file to verify its 128-bit AEAD tag and recover the original bytes.</p>
+          <form id="file-decrypt-form" method="post" autocomplete="off" class="stack">
+            <label>Select Encrypted File
+              <input id="file-dec-input" type="file" required>
+            </label>
+            <label>Mode
+              <select id="file-dec-mode">
+                <option value="key">Key Mode</option>
+                <option value="password">Password Mode</option>
+                <option value="dual">Dual Mode</option>
+              </select>
+            </label>
+            <div id="file-dec-key-wrap" class="stack">
+              <div class="row-between">
+                <label for="file-dec-key">44-Letter Sinhala Key</label>
+                <button type="button" id="btn-file-dec-genkey" class="btn-ghost">Generate Key</button>
+              </div>
+              <input id="file-dec-key" type="text" autocomplete="off" placeholder="44-letter Sinhala key...">
+            </div>
+            <label id="file-dec-pw-wrap" class="hidden">Password
+              <input id="file-dec-pw" type="password" autocomplete="current-password" placeholder="Password...">
+            </label>
+            <button type="submit" class="btn-primary">Decrypt &amp; Download</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Keys & Password -->
+    <section id="tab-keys" class="panel">
+      <div class="grid-3">
+        <div class="card stack">
+          <h2>Generate 256-bit Key</h2>
+          <form id="keygen-form" class="stack">
+            <label>Group size
+              <input id="keygen-group" type="number" min="0" max="44" value="11">
+            </label>
+            <button type="submit" class="btn-primary">Generate Key</button>
+          </form>
+          <div class="row-between">
+            <span class="label-sm">44 Sinhala Letters (with checksum)</span>
+            <button type="button" class="btn-ghost copy-btn" data-target="keygen-out">Copy</button>
+          </div>
+          <textarea id="keygen-out" rows="3" readonly></textarea>
+        </div>
+
+        <div class="card stack">
+          <h2>Generate Passphrase</h2>
+          <form id="passphrase-form" class="stack">
+            <label>Target Bits (64–512)
+              <input id="pp-bits" type="number" min="64" max="512" value="128">
+            </label>
+            <label>Syllables per word (1–8)
+              <input id="pp-words" type="number" min="1" max="8" value="3">
+            </label>
+            <button type="submit" class="btn-primary">Generate Passphrase</button>
+          </form>
+          <div class="row-between">
+            <span class="label-sm">Pronounceable Passphrase</span>
+            <button type="button" class="btn-ghost copy-btn" data-target="pp-out">Copy</button>
+          </div>
+          <textarea id="pp-out" rows="3" readonly></textarea>
+        </div>
+
+        <div class="card stack">
+          <h2>Password Strength Check</h2>
+          <form id="pwcheck-form" class="stack">
+            <label>Password to Evaluate
+              <input id="pwcheck-input" type="password" autocomplete="off" placeholder="Enter password...">
+            </label>
+            <button type="submit" class="btn-primary">Analyze Entropy</button>
+          </form>
+          <pre id="pwcheck-out" class="code-out">Entropy and crack time estimates will appear here.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Hash & MAC -->
+    <section id="tab-hash" class="panel">
+      <div class="grid-2">
+        <div class="card stack">
+          <h2>Sponge Hash &amp; Fingerprint</h2>
+          <form id="hash-form" class="stack">
+            <label>Text Input
+              <textarea id="hash-text" rows="4" placeholder="ශ්‍රී ලංකා"></textarea>
+            </label>
+            <div class="grid-2">
+              <label>Letters (1–128)
+                <input id="hash-letters" type="number" min="1" max="128" value="43">
+              </label>
+              <label>Group size (0–64)
+                <input id="hash-group" type="number" min="0" max="64" value="8">
+              </label>
+            </div>
+            <label class="checkbox-label">
+              <input id="hash-norm" type="checkbox" checked>
+              NFC Normalize Unicode strings
+            </label>
+            <div class="row-gap">
+              <button type="submit" class="btn-primary">Compute Hash</button>
+              <button type="button" id="btn-send-to-hash-verify" class="btn-secondary">Send to Verify Hash &rarr;</button>
+            </div>
+          </form>
+          <pre id="hash-out" class="code-out">Hash and 8-letter fingerprint will appear here.</pre>
+
+          <hr class="divider">
+          <h3>Hash a File</h3>
+          <form id="hash-file-form" class="row-gap">
+            <input id="hash-file-input" type="file" required>
+            <button type="submit" class="btn-secondary">Hash File</button>
+          </form>
+
+          <hr class="divider">
+          <h3>Verify Hash (Text + Hash)</h3>
+          <form id="hash-verify-form" class="stack">
+            <label>Text Input
+              <textarea id="hash-verify-text" rows="3" placeholder="Enter original text to verify..."></textarea>
+            </label>
+            <label>Expected Sinhala Hash
+              <input id="hash-verify-expected" type="text" placeholder="Paste Sinhala hash (grouped or ungrouped)...">
+            </label>
+            <label class="checkbox-label">
+              <input id="hash-verify-norm" type="checkbox" checked>
+              NFC Normalize Unicode strings
+            </label>
+            <button type="submit" class="btn-primary">Verify Hash</button>
+          </form>
+          <pre id="hash-verify-out" class="code-out">Hash verification result will appear here.</pre>
+        </div>
+
+        <div class="card stack">
+          <h2>Keyed MAC &amp; Constant-Time Verify</h2>
+          <form id="mac-form" class="stack">
+            <label>MAC Key
+              <input id="mac-key" type="password" autocomplete="off" placeholder="secret-key">
+            </label>
+            <label>Message
+              <textarea id="mac-text" rows="3" placeholder="hello world"></textarea>
+            </label>
+            <button type="submit" class="btn-primary">Compute MAC Tag</button>
+          </form>
+          <div class="row-between">
+            <span class="label-sm">MAC Tag (22 letters / 132-bit)</span>
+            <button type="button" class="btn-ghost copy-btn" data-target="mac-out">Copy</button>
+          </div>
+          <input id="mac-out" type="text" readonly>
+
+          <hr class="divider">
+          <form id="mac-verify-form" class="stack">
+            <label>Tag to Verify
+              <input id="mac-verify-tag" type="text" placeholder="Paste MAC tag...">
+            </label>
+            <button type="submit" class="btn-secondary">Verify MAC</button>
+          </form>
+          <pre id="mac-verify-out" class="code-out">Verification result will appear here.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 5: Roll & GF(2^6) Check -->
+    <section id="tab-rollcheck" class="panel">
+      <div class="grid-2">
+        <div class="card stack">
+          <h2>SinhaRoll (61-bit Rolling Hash)</h2>
+          <form id="roll-hash-form" class="stack">
+            <label>Seed
+              <input id="roll-seed" type="text" value="demo">
+            </label>
+            <label>Text
+              <input id="roll-text" type="text" placeholder="key-1">
+            </label>
+            <label>Buckets
+              <input id="roll-buckets" type="number" min="1" max="1000000" value="1024">
+            </label>
+            <button type="submit" class="btn-primary">Hash &amp; Bucket</button>
+          </form>
+          <pre id="roll-hash-out" class="code-out">Rolling hash &amp; bucket will appear here.</pre>
+
+          <hr class="divider">
+          <form id="roll-find-form" class="stack">
+            <label>Haystack Text
+              <textarea id="roll-haystack" rows="2" placeholder="ශ්‍රී ලංකාව ශ්‍රී ලංකා"></textarea>
+            </label>
+            <label>Pattern
+              <input id="roll-pattern" type="text" placeholder="ශ්‍රී ලංකා">
+            </label>
+            <button type="submit" class="btn-secondary">Find All Occurrences</button>
+          </form>
+          <pre id="roll-find-out" class="code-out">Match positions will appear here.</pre>
+        </div>
+
+        <div class="card stack">
+          <h2>GF(2⁶) Sinhala Error Check &amp; Correction</h2>
+          <p class="muted">Operates on strings formed from the 64-letter <code>sinha.ALPHABET</code>. Appends 2 check letters to detect 2-symbol errors and correct any single-symbol typo.</p>
+          <form id="check-form" class="stack">
+            <label>Sinhala-Alphabet String
+              <input id="check-input" type="text" placeholder="කඛගඝඞඅආ">
+            </label>
+            <div class="row-gap">
+              <button type="button" id="btn-check-encode" class="btn-primary">Encode (+2 Check)</button>
+              <button type="button" id="btn-check-verify" class="btn-secondary">Verify</button>
+              <button type="button" id="btn-check-correct" class="btn-secondary">Correct Typo</button>
+            </div>
+          </form>
+          <pre id="check-out" class="code-out">Encode, verify, or typo-correction output will appear here.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 6: Docs - Encrypt & Decrypt -->
+    <section id="tab-docs-cipher" class="panel">
+      <div class="grid-2">
+        <div class="card stack">
+          <div class="row-between">
+            <h2>Modes, Secrets &amp; Associated Data</h2>
+            <span class="module-pill">sinha.cipher.aead · sinha.cipher.api</span>
+          </div>
+          <p class="muted">Authenticated encryption binds mode, KDF cost, salt, and nonce into AD and derives a 32-byte key <code>K</code>.</p>
+          <pre class="code-out">mode = 1[password != None] + 2 * 1[key != None]   in {1, 2, 3}
+
+K = K_file                              if mode == 2 (key only)
+  = K_kdf                               if mode == 1 (password only)
+  = xof(K_kdf || K_file, out=32, dom=7) if mode == 3 (dual mode)
+
+AD = b"SINHA3.1" || bytes([mode, cost_log, cost_passes]) || salt(16) || nonce(16)
+  where (cost_log, cost_passes) = (logn, passes) if password used else (0, 0)</pre>
+
+          <h3>Memory-Hard KDF (ROMix)</h3>
+          <span class="module-pill">sinha.kdf.romix · sinha.kdf.passwords</span>
+          <pre class="code-out">N = 2^logn blocks of 64 bytes (MIN_LOGN = 20 -> 64 MiB; MAX_LOGN = 22 -> 256 MiB)
+seed = xof(uint32_be(|P|) || P || salt || [logn, passes], 64, dom=5)
+X = unpack("&lt;8Q", seed)
+
+For pass = 1..passes:
+  1. Fill:   V[i] = X; X = perm(X)                  for i = 0..N-1
+  2. Lookup: idx = X[0] &amp; (N - 1); X = perm(X ^ V[idx])   N times
+
+K_kdf = xof(pack("&lt;8Q", X) || salt, 32, dom=6)</pre>
+          <p class="muted">Password strength floor: <code>estimate_entropy(password) &gt;= MIN_BITS (64)</code> for password-only mode unless <code>allow_weak=True</code>. Pronounceable passphrases draw from <code>16 * 5 = 80</code> syllables (<code>log2(80) ~ 6.3219</code> bits/syllable).</p>
+        </div>
+
+        <div class="card stack">
+          <div class="row-between">
+            <h2>Padme Bucketing &amp; Duplex AEAD</h2>
+            <span class="module-pill">sinha.cipher.aead · sinha.encoding.codec</span>
+          </div>
+          <p class="muted">Padme reduces plaintext-length leakage while keeping the payload byte length divisible by 3 for lossless 6-bit Sinhala encoding.</p>
+          <pre class="code-out">For L &gt;= 2:
+  e = floor(log2(L))           # L.bit_length() - 1
+  s = floor(log2(e)) + 1       # e.bit_length()
+  mask = (1 &lt;&lt; (e - s)) - 1
+  padme(L) = (L + mask) &amp; ~mask
+
+For plaintext length m:
+  P' = max(64, padme(4 + m))
+  P  = P' + (-P' mod 3)        # P % 3 == 0
+  payload = uint32_be(m) || pt || 0x00^(P - 4 - m)</pre>
+
+          <h3>Duplex Sponge Wrap (_wrap) &amp; Wire Layout</h3>
+          <pre class="code-out">1. Init: S = nonce(16) || K(32) || b"SINHA-WRAP-v2\x00\x00\x00"
+         S = perm(S); S[32:64] ^= K
+2. AD:   Absorb pad10*(AD) in 16-byte blocks: S[0:16] ^= A_i; S = perm(S)
+3. Sep:  S[63] ^= 1
+4. Body: For 16-byte block M_i:
+           Encrypt: C_i = M_i ^ S[0:16]; S[0:16] = C_i; S = perm(S)
+           Decrypt: M_i = C_i ^ S[0:16]; S[0:16] = C_i; S = perm(S)
+         Tail (0 &lt;= t &lt; 16): XOR S[0:t], absorb C_tail into S[0:t], S[t] ^= 0x80
+5. Tag:  S[16:48] ^= K; S = perm(S); T = S[48:64] ^ K[16:32]  (128-bit tag)
+
+Wire: salt(16) || nonce(16) || C(P) || T(16)  ->  4 * (48 + P) / 3 Sinhala letters</pre>
+          <p class="muted">Decryption checks <code>_ct_eq(T, expected_T)</code> in constant time, verifies <code>4 + m &lt;= P</code>, verifies zero padding, and rejects any tampering with <code>ValueError</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 7: Docs - Hash & Math Modules -->
+    <section id="tab-docs-math" class="panel">
+      <div class="grid-2">
+        <div class="card stack">
+          <div class="row-between">
+            <h2>Core Algebra, S-box, MDS &amp; Sponge</h2>
+            <span class="module-pill">sinha.core.gf · permutation · sponge</span>
+          </div>
+          <h3>GF(2⁸) Finite Field (sinha.core.gf)</h3>
+          <pre class="code-out">Irreducible polynomial: m(x) = x^8 + x^4 + x^3 + x^2 + 1  (0x11D)
+Generator: alpha = x (0x02), |GF(2^8)*| = 255
+gmul(a, b) = EXP[LOG[a] + LOG[b]]   (0 if a==0 or b==0)
+ginv(a)    = a^254 = EXP[255 - LOG[a]]</pre>
+
+          <h3>S-box, Cauchy MDS &amp; 512-bit SPN (sinha.core.permutation)</h3>
+          <pre class="code-out">S(x) = (A * ginv(x)) ^ 0x9D   (DU = 4, NL = 112, deg = 7, 0 fixed points)
+  row i of A = rotl8(0xCB, i)
+
+8x8 Cauchy MDS: M[i, j] = ginv(i ^ (8 + j)), branch number B(M) = 9
+T_r[x] = XOR_{i=0..7} ((M[i, r] * S[x]) &lt;&lt; 8i)
+ROUNDS = 12 (64-byte state as 8 x 64-bit columns &lt;8Q):
+  c'_j = (XOR_{r=0..7} T_r[(c_{(j+r) mod 8} &gt;&gt; 8r) &amp; 0xFF]) ^ RC[round][j]</pre>
+
+          <h3>Sponge XOF &amp; Domain Separation (sinha.core.sponge)</h3>
+          <pre class="code-out">b = 512 bits (64 B), rate r = 128 bits (RATE = 16 B), capacity c = 384 bits (48 B)
+Init: S[48:56] = b"SINHA-v2", S[56] = domain, S[57] = 16; S = perm(S)
+Pad:  pad10*(M) = M || 0x80 || 0x00^k</pre>
+          <table class="doc-table">
+            <thead>
+              <tr><th>Domain</th><th>Symbol / Site</th><th>Purpose</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>4</code></td><td><code>generate_key</code>, <code>_parse_key</code></td><td>1-byte checksum for 32-byte keys</td></tr>
+              <tr><td><code>5</code>, <code>6</code></td><td><code>derive_key</code></td><td>ROMix seed (5) and 256-bit key extraction (6)</td></tr>
+              <tr><td><code>7</code></td><td><code>_secret</code></td><td>Dual-mode key combiner</td></tr>
+              <tr><td><code>8</code></td><td><code>DOM_HASH</code></td><td><code>SinhaHash</code> / <code>sinha_hash</code> / <code>fingerprint</code></td></tr>
+              <tr><td><code>9</code></td><td><code>DOM_MAC</code></td><td><code>sinha_mac</code> / <code>mac_verify</code></td></tr>
+              <tr><td><code>10</code></td><td><code>DOM_ROLL</code></td><td><code>SinhaRoll</code> polynomial base derivation</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card stack">
+          <div class="row-between">
+            <h2>Hash, MAC, Rolling Hash &amp; GF(2⁶)</h2>
+            <span class="module-pill">sinha.hashing · sinha.encoding</span>
+          </div>
+          <h3>Sponge Hash, Fingerprint &amp; MAC (sinha.hashing.sponge_hash)</h3>
+          <pre class="code-out">Normalization: Unicode NFC for str inputs (normalize=True)
+sinha_hash:   domain = 8, squeezes 3 * ceil(n/4) bytes -> 43 Sinhala letters (258 bits)
+fingerprint:  sinha_hash(data, letters=8) -> 48-bit comparable tag
+sinha_mac:    SinhaHash(uint32_be(|K|) || K, domain=9, normalize=False).update(M).letters(22)
+mac_verify:   constant-time bitwise XOR accumulator over 22-letter (132-bit) tags</pre>
+
+          <h3>Universal Polynomial Rolling Hash (sinha.hashing.rolling)</h3>
+          <pre class="code-out">Modulus: P61 = 2^61 - 1 (Mersenne prime)
+Base:    b = (uint64_be(xof(seed, 8, 10)) mod (P61 - 1024)) + 512 in [512, P61 - 513]
+Hash:    H_b(s) = (sum_{i=0..n-1} (ord(s_i) + 1) * b^(n - 1 - i)) mod P61
+Bucket:  x = (h * 0x9E3779B97F4A7C15) &amp; (2^64 - 1); bucket = floor(x * m / 2^64)
+Search:  H_win(i+1) = ((H_win(i) - t_i * b^(m-1)) * b + t_{i+m}) mod P61</pre>
+
+          <h3>Sinhala 6-bit Codec &amp; GF(2⁶) Check Code (sinha.encoding)</h3>
+          <pre class="code-out">ALPHABET: 64 Sinhala letters (U+0D85..U+0DC6 Lo + U+0DE6..U+0DEA)
+Codec:    3 bytes (24 bits) &lt;-&gt; 4 Sinhala letters (6 bits each)
+Field:    GF(2^6) = F_2[x] / (x^6 + x + 1)  (0x43), alpha = x (order 63)
+
+Check symbols for data d_0..d_{k-1} (1 &lt;= k &lt;= 63):
+  p0 = XOR_{i=0..k-1} d_i,      p1 = XOR_{i=0..k-1} (alpha^i * d_i)
+
+Syndrome decoding: S0 = p'_0 ^ r0, S1 = p'_1 ^ r1
+  S0 == 0 and S1 == 0  -> ok
+  S0 != 0 and S1 == 0  -> fix check0: r0 ^= S0
+  S0 == 0 and S1 != 0  -> fix check1: r1 ^= S1
+  S0 != 0 and S1 != 0  -> index i = (LOG6[S1] - LOG6[S0]) mod 63
+                          if i &lt; k: fix d'_i ^= S0 else: uncorrectable</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 8: API Docs -->
+    <section id="tab-docs-api" class="panel">
+      <div class="grid-2">
+        <div class="card stack">
+          <div class="row-between">
+            <h2>REST API Usage &amp; CSRF Session Flow</h2>
+            <span class="module-pill">{{ base_url }}/</span>
+          </div>
+          <p class="muted">All <code>POST</code> routes require a session cookie and matching <code>X-CSRF-Token</code> header obtained from <code>GET {{ base_url }}/api/csrf-token</code>. JSON routes require <code>Content-Type: application/json</code>.</p>
+
+          <h3>Quick Start with curl</h3>
+          <pre class="code-out"># 1. Fetch session cookie + CSRF token
+curl -s -c cookies.txt {{ base_url }}/api/csrf-token
+# -&gt; {"csrf_token":"&lt;TOKEN&gt;"}
+
+# 2. Generate a 256-bit Sinhala key
+curl -s -b cookies.txt -X POST {{ base_url }}/api/keygen \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: &lt;TOKEN&gt;" \
+  -d '{"group": 11}'
+
+# 3. Encrypt &amp; decrypt
+curl -s -b cookies.txt -X POST {{ base_url }}/api/encrypt \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: &lt;TOKEN&gt;" \
+  -d '{"mode":"key","key":"&lt;44-LETTER-KEY&gt;","plaintext":"ආයුබෝවන්"}'
+
+# 4. Hash &amp; verify hash
+curl -s -b cookies.txt -X POST {{ base_url }}/api/hash \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: &lt;TOKEN&gt;" \
+  -d '{"text":"ශ්‍රී ලංකා","letters":43,"group":8}'
+
+curl -s -b cookies.txt -X POST {{ base_url }}/api/hash-verify \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: &lt;TOKEN&gt;" \
+  -d '{"text":"ශ්‍රී ලංකා","hash":"&lt;SINHALA-HASH&gt;"}'</pre>
+
+          <h3>Python requests Example</h3>
+          <pre class="code-out">import requests
+
+BASE = "{{ base_url }}"
+s = requests.Session()
+csrf = s.get(f"{BASE}/api/csrf-token").json()["csrf_token"]
+headers = {"X-CSRF-Token": csrf}
+
+key = s.post(f"{BASE}/api/keygen", json={"group": 11}, headers=headers).json()["key"]
+ct = s.post(f"{BASE}/api/encrypt", json={
+    "mode": "key", "key": key, "plaintext": "Hello Sinhala"
+}, headers=headers).json()["ciphertext"]
+pt = s.post(f"{BASE}/api/decrypt", json={
+    "mode": "key", "key": key, "ciphertext": ct
+}, headers=headers).json()["plaintext"]
+print(pt)</pre>
+
+          <h3>File Upload Example (multipart/form-data)</h3>
+          <pre class="code-out">curl -b cookies.txt -X POST {{ base_url }}/api/encrypt-file \
+  -H "X-CSRF-Token: &lt;TOKEN&gt;" \
+  -F "file=@secret.bin" \
+  -F "mode=key" \
+  -F "key=&lt;44-LETTER-KEY&gt;" \
+  -o secret.bin.sinha.txt</pre>
+
+          <h3>Status Codes &amp; Limits</h3>
+          <pre class="code-out">400 Bad Request           Validation, weak password, tamper, or wrong key/cost
+403 Forbidden             Missing/invalid CSRF token or cross-origin request
+413 Payload Too Large     Exceeds MAX_CONTENT_LENGTH ({{ max_upload_mb }} MiB)
+415 Unsupported Media     JSON endpoint called without application/json
+429 Too Many Requests     Per-IP rate limit exceeded (check Retry-After header)</pre>
+        </div>
+
+        <div class="card stack">
+          <div class="row-between">
+            <h2>All API Endpoints</h2>
+            <span class="module-pill">GET {{ base_url }}/api/docs</span>
+          </div>
+          <table class="doc-table">
+            <thead>
+              <tr><th>Endpoint</th><th>Function</th><th>Inputs / Notes</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>GET /health</code></td><td>Health</td><td>Service status &amp; version</td></tr>
+              <tr><td><code>GET /api/info</code></td><td>Metadata</td><td>Alphabet, constants, server limits</td></tr>
+              <tr><td><code>GET /api/docs</code></td><td>Catalog</td><td>Machine-readable JSON endpoint list</td></tr>
+              <tr><td><code>GET /api/csrf-token</code></td><td>CSRF</td><td>Sets session cookie, returns <code>csrf_token</code></td></tr>
+              <tr><td><code>POST /api/keygen</code></td><td><code>generate_key</code></td><td><code>{group}</code> -&gt; <code>{key, bits, letters}</code></td></tr>
+              <tr><td><code>POST /api/passphrase</code></td><td><code>generate_passphrase</code></td><td><code>{bits, per_word}</code> -&gt; <code>{passphrase, estimated_bits}</code></td></tr>
+              <tr><td><code>POST /api/password/check</code></td><td><code>estimate_entropy</code></td><td><code>{password}</code> -&gt; entropy &amp; crack times</td></tr>
+              <tr><td><code>POST /api/password/crack-time</code></td><td><code>crack_time</code></td><td><code>{bits, guesses_per_sec}</code> -&gt; formatted duration</td></tr>
+              <tr><td><code>POST /api/encrypt</code></td><td><code>encrypt</code></td><td><code>{mode, plaintext, key, password, group, logn, passes, unsafe_low_cost, allow_weak}</code></td></tr>
+              <tr><td><code>POST /api/decrypt</code></td><td><code>decrypt</code></td><td><code>{mode, ciphertext, key, password, logn, passes, unsafe_low_cost}</code></td></tr>
+              <tr><td><code>POST /api/encrypt-file</code></td><td><code>encrypt (bytes)</code></td><td>Multipart <code>file</code> + mode/key/password -&gt; <code>.sinha.txt</code></td></tr>
+              <tr><td><code>POST /api/decrypt-file</code></td><td><code>decrypt (bytes)</code></td><td>Multipart <code>file</code> + mode/key/password -&gt; raw bytes</td></tr>
+              <tr><td><code>POST /api/hash</code></td><td><code>sinha_hash</code></td><td><code>{text, letters, group, normalize}</code></td></tr>
+              <tr><td><code>POST /api/hash-verify</code></td><td>Hash Verify</td><td><code>{text, hash, letters, group, normalize}</code> -&gt; <code>{valid}</code></td></tr>
+              <tr><td><code>POST /api/hash-file</code></td><td><code>sinha_hash (bytes)</code></td><td>Multipart <code>file</code> + <code>letters</code>, <code>group</code></td></tr>
+              <tr><td><code>POST /api/fingerprint</code></td><td><code>fingerprint</code></td><td><code>{text, letters}</code> -&gt; short comparable tag</td></tr>
+              <tr><td><code>POST /api/mac</code></td><td><code>sinha_mac</code></td><td><code>{key, text, letters}</code> -&gt; <code>{mac}</code></td></tr>
+              <tr><td><code>POST /api/mac-verify</code></td><td><code>mac_verify</code></td><td><code>{key, text, tag, letters}</code> -&gt; <code>{valid}</code></td></tr>
+              <tr><td><code>POST /api/roll/hash</code></td><td><code>SinhaRoll.hash</code></td><td><code>{seed, text, buckets}</code> -&gt; <code>{hash, bucket}</code></td></tr>
+              <tr><td><code>POST /api/roll/bucket</code></td><td><code>SinhaRoll.bucket</code></td><td><code>{seed, text, buckets}</code> -&gt; <code>{bucket}</code></td></tr>
+              <tr><td><code>POST /api/roll/find</code></td><td><code>SinhaRoll.find_all</code></td><td><code>{seed, text, pattern}</code> -&gt; <code>{positions, count}</code></td></tr>
+              <tr><td><code>POST /api/check/letters</code></td><td><code>check_letters</code></td><td><code>{text}</code> -&gt; 2-letter GF(2⁶) suffix</td></tr>
+              <tr><td><code>POST /api/check/encode</code></td><td><code>with_check</code></td><td><code>{text}</code> -&gt; <code>{encoded, check}</code></td></tr>
+              <tr><td><code>POST /api/check/verify</code></td><td><code>verify_check</code></td><td><code>{text}</code> -&gt; <code>{valid}</code></td></tr>
+              <tr><td><code>POST /api/check/correct</code></td><td><code>correct_check</code></td><td><code>{text}</code> -&gt; <code>{corrected, status}</code></td></tr>
+              <tr><td><code>POST /api/kdf/derive</code></td><td><code>derive_key</code></td><td><code>{password, salt, logn, passes}</code> -&gt; <code>{key_hex, key_letters}</code></td></tr>
+              <tr><td><code>POST /api/xof</code></td><td><code>xof</code></td><td><code>{data, outlen, domain}</code> -&gt; <code>{hex, letters}</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Sinha Web · Experimental Sinhala-encoded cryptographic toolkit (v{{ sinha_version }})</span>
+      <div class="footer-links">
+        <a href="https://github.com/ishanoshada" target="_blank" rel="noopener noreferrer">github.com/ishanoshada</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/ishanoshada/Sinha" target="_blank" rel="noopener noreferrer">github.com/ishanoshada/Sinha</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

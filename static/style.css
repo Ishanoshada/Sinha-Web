@@ -1,0 +1,815 @@
+/* ==========================================================================
+   Sinha Web - Stylesheet
+   A Sinhala-script cryptographic toolkit. "Sinha" (සිංහ) means "lion" -
+   the palette borrows the deep maroon and antique gold of that heritage,
+   paired with an ink-and-amber "terminal" treatment for anything that is
+   literally cryptographic output (ciphertext, hashes, MAC tags, keys).
+   ========================================================================== */
+
+/* ---- Fonts --------------------------------------------------------------
+   Manrope: UI text and headings.
+   JetBrains Mono: anything that is data - ciphertext, hashes, keys, code.
+   Noto Sans Sinhala: guarantees correct, well-kerned Sinhala glyph coverage
+   for the tool's own alphabet, independent of the visitor's OS fonts.
+   -------------------------------------------------------------------------- */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap');
+
+/* ---- Reset ---------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+h1, h2, h3,
+p, figure,
+form,
+input, textarea, select, button {
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* ---- Design tokens --------------------------------------------------------
+   Light mode is the default; dark mode overrides the same variable names so
+   every component below only has to be written once.
+   -------------------------------------------------------------------------- */
+:root {
+  color-scheme: light dark;
+
+  /* type */
+  --font-sans: 'Manrope', 'Noto Sans Sinhala', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Noto Sans Sinhala', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* surfaces */
+  --paper: #F2F3F5;
+  --surface: #FFFFFF;
+  --surface-2: #F8F9FA;
+  --border: #E1E4E9;
+  --border-strong: #C7CCD3;
+
+  /* text */
+  --text: #1A1C20;
+  --text-muted: #656B76;
+  --text-faint: #9198A3;
+
+  /* brand */
+  --maroon: #7E1F3C;
+  --maroon-strong: #601730;
+  --maroon-soft: #F8EAEE;
+  --maroon-soft-border: #EFD3DB;
+  --gold: #A9701F;
+  --gold-soft: #FBF1DF;
+
+  /* status */
+  --success: #1F8A5F;
+  --danger: #B3261E;
+  --danger-soft: #FBEAE8;
+
+  /* terminal (ciphertext / hashes / keys) */
+  --ink: #15171B;
+  --ink-2: #1D2024;
+  --ink-border: #30343B;
+  --ink-text: #E8D9B6;
+  --ink-text-muted: #9A9484;
+
+  /* geometry */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  /* elevation */
+  --shadow-card: 0 1px 2px rgba(20, 22, 27, 0.04);
+  --shadow-pop: 0 8px 24px rgba(20, 22, 27, 0.12);
+  --focus-ring: 0 0 0 3px rgba(126, 31, 60, 0.22);
+
+  --header-bg: linear-gradient(155deg, #1B1D22 0%, #26151D 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0E1013;
+    --surface: #181B20;
+    --surface-2: #14171B;
+    --border: #2A2E36;
+    --border-strong: #3A3F49;
+
+    --text: #E7E8EA;
+    --text-muted: #9BA1AC;
+    --text-faint: #6B7280;
+
+    --maroon: #D4789A;
+    --maroon-strong: #E59CB6;
+    --maroon-soft: rgba(212, 120, 154, 0.12);
+    --maroon-soft-border: rgba(212, 120, 154, 0.3);
+    --gold: #D9A64E;
+    --gold-soft: rgba(217, 166, 78, 0.12);
+
+    --success: #3FBE8B;
+    --danger: #E2574C;
+    --danger-soft: rgba(226, 87, 76, 0.12);
+
+    --ink: #08090B;
+    --ink-2: #0E1013;
+    --ink-border: #24282F;
+    --ink-text: #E9D6A6;
+    --ink-text-muted: #7D7768;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --focus-ring: 0 0 0 3px rgba(212, 120, 154, 0.3);
+
+    --header-bg: linear-gradient(155deg, #0C0D10 0%, #1C0F15 100%);
+  }
+}
+
+/* ---- Base ------------------------------------------------------------- */
+body {
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-sans);
+  color: var(--text);
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 1.1rem;
+}
+
+h3 {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 0.75rem;
+}
+
+a {
+  color: var(--maroon);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.05em 0.35em;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Layout shell ------------------------------------------------------- */
+.container {
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+main.container {
+  padding-top: 28px;
+  padding-bottom: 64px;
+}
+
+/* ---- Topbar --------------------------------------------------------------
+   Dark, slightly maroon-tinted band - the one place the design spends its
+   boldness. Everything below it stays quiet and functional.
+   -------------------------------------------------------------------------- */
+.topbar {
+  background: var(--header-bg);
+  border-bottom: 2px solid var(--gold);
+}
+
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-block: 18px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.brand-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #9A2C4C, #5E1529 72%);
+  border: 1.5px solid var(--gold);
+  color: var(--ink-text);
+  font-family: 'Noto Sans Sinhala', var(--font-sans);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.brand h1 {
+  color: #F5F1EA;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.brand .subtitle {
+  color: #B7A99D;
+  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  margin-top: 2px;
+}
+
+.row-gap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.security-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #CFE8DA;
+  background: rgba(63, 190, 139, 0.14);
+  border: 1px solid rgba(63, 190, 139, 0.35);
+  border-radius: var(--radius-pill);
+  padding: 7px 14px;
+  white-space: nowrap;
+}
+
+.security-pill::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 0 rgba(63, 190, 139, 0.55);
+  animation: pulse-dot 2.4s ease-out infinite;
+}
+
+@keyframes pulse-dot {
+  0%   { box-shadow: 0 0 0 0 rgba(63, 190, 139, 0.55); }
+  70%  { box-shadow: 0 0 0 6px rgba(63, 190, 139, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(63, 190, 139, 0); }
+}
+
+#btn-wipe-secrets.btn-secondary {
+  color: #F0D8DE;
+  border-color: rgba(240, 216, 222, 0.35);
+  background: rgba(240, 216, 222, 0.06);
+}
+
+#btn-wipe-secrets.btn-secondary:hover {
+  background: rgba(179, 38, 30, 0.22);
+  border-color: rgba(226, 87, 76, 0.55);
+  color: #FCEAE8;
+}
+
+/* ---- Notice banner -------------------------------------------------------- */
+.notice-banner {
+  margin-top: 22px;
+  padding: 14px 18px;
+  background: var(--gold-soft);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.notice-banner strong {
+  color: var(--text);
+}
+
+/* ---- Tabs ------------------------------------------------------------------
+   Segmented, underline-active control. Scrolls horizontally on narrow
+   screens rather than wrapping, so the active tab is always a clean row.
+   -------------------------------------------------------------------------- */
+.tabs {
+  margin-top: 22px;
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  flex-shrink: 0;
+  padding: 11px 16px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.active {
+  color: var(--maroon);
+  border-bottom-color: var(--maroon);
+}
+
+/* ---- Status bar ------------------------------------------------------------- */
+.status-bar {
+  margin-top: 16px;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  font-weight: 500;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ---- Panels ------------------------------------------------------------------ */
+.panel {
+  display: none;
+}
+
+.panel.active {
+  display: block;
+  animation: panel-in 0.2s ease;
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.panel {
+  margin-top: 24px;
+}
+
+/* ---- Grids --------------------------------------------------------------- */
+.grid-2,
+.grid-3 {
+  display: grid;
+  gap: 20px;
+}
+
+.grid-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 860px) {
+  .grid-2,
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* enc-pw-group's inner 3-up row of small numeric fields can stay tighter */
+#enc-pw-group .grid-3 {
+  gap: 12px;
+}
+
+@media (max-width: 480px) {
+  #enc-pw-group .grid-3 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ---- Card ----------------------------------------------------------------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-bottom: 14px;
+}
+
+.label-sm {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+hr.divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 18px 0;
+}
+
+/* ---- Forms ------------------------------------------------------------------ */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+label > span,
+label small {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"],
+input[type="file"],
+select,
+textarea {
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  width: 100%;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+textarea {
+  font-family: var(--font-mono);
+  resize: vertical;
+  line-height: 1.5;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-faint);
+  font-family: var(--font-sans);
+}
+
+textarea::placeholder {
+  font-family: var(--font-mono);
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--border-strong);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--maroon);
+  box-shadow: var(--focus-ring);
+}
+
+select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+                     linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) center, calc(100% - 13px) center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 32px;
+}
+
+input[type="file"] {
+  padding: 7px;
+  background: var(--surface-2);
+}
+
+input[type="file"]::file-selector-button {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--maroon);
+  background: var(--maroon-soft);
+  border: 1px solid var(--maroon-soft-border);
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  margin-right: 10px;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--maroon-soft-border);
+}
+
+.grid-2 label,
+.grid-3 label {
+  gap: 6px;
+}
+
+/* checkboxes */
+.checkbox-label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--maroon);
+  flex-shrink: 0;
+}
+
+/* readonly / output fields read as terminal data, not editable UI */
+input[readonly],
+textarea[readonly] {
+  font-family: var(--font-mono);
+  background: var(--ink);
+  color: var(--ink-text);
+  border: 1px solid var(--ink-border);
+}
+
+input[readonly]::placeholder,
+textarea[readonly]::placeholder {
+  color: var(--ink-text-muted);
+  font-family: var(--font-mono);
+}
+
+input[readonly]:focus,
+textarea[readonly]:focus {
+  border-color: var(--gold);
+}
+
+/* ---- Buttons ----------------------------------------------------------------- */
+.btn-primary,
+.btn-secondary,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  padding: 10px 18px;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.btn-primary {
+  background: var(--maroon);
+  color: #FBF1F4;
+  border: 1px solid var(--maroon);
+}
+
+.btn-primary:hover {
+  background: var(--maroon-strong);
+  border-color: var(--maroon-strong);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  font-weight: 600;
+}
+
+.btn-secondary:hover {
+  background: var(--surface-2);
+  border-color: var(--text-muted);
+}
+
+.btn-ghost {
+  padding: 4px 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--gold);
+  border-radius: 4px;
+}
+
+.btn-ghost:hover {
+  text-decoration: underline;
+}
+
+form > .btn-primary,
+form > button[type="submit"] {
+  margin-top: 4px;
+}
+
+/* ---- Output boxes ------------------------------------------------------------- */
+.output-box {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.code-out {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--ink-text);
+  background: var(--ink);
+  border: 1px solid var(--ink-border);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-height: 1.6em;
+}
+
+/* ---- Footer -------------------------------------------------------------------- */
+.footer {
+  border-top: 1px solid var(--border);
+  padding-block: 22px;
+  margin-top: 40px;
+}
+
+.footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-links a {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.footer-links a:hover {
+  color: var(--maroon);
+}
+
+/* ---- Docs / Math Reference ----------------------------------------------------- */
+.module-pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--maroon);
+  background: var(--maroon-soft);
+  border: 1px solid var(--maroon-soft-border);
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.doc-table th,
+.doc-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.doc-table th {
+  font-weight: 700;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.doc-table td code {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+/* ---- Responsive tweaks ---------------------------------------------------------- */
+@media (max-width: 640px) {
+  .container {
+    padding-inline: 16px;
+  }
+
+  .brand h1 {
+    font-size: 1.05rem;
+  }
+
+  .brand .subtitle {
+    font-size: 0.72rem;
+  }
+
+  .card {
+    padding: 18px;
+  }
+
+  .topbar-inner {
+    padding-block: 14px;
+  }
+
+  main.container {
+    padding-top: 20px;
+  }
+
+  .footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .brand .subtitle {
+    display: none;
+  }
+}
