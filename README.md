@@ -283,3 +283,9 @@ python -m pytest tests/test_app.py -v
 ```
 
 Covers security headers, CSP, sandboxed file-download CSP, HSTS, CSRF enforcement, cross-origin/Host/415/NUL-byte defenses, bounded rate limiting, payload/KDF DoS caps, Key/Password/Dual encrypt-decrypt roundtrips, file vault sanitization, hash/MAC/rolling-hash/GF(2^6) check/KDF/XOF endpoints, UI documentation tabs, and `vercel.json` / `api/index.py`.
+
+---
+
+## Open Cryptanalysis Challenge
+
+Think you can crack `SinhaPerm`, forge a 128-bit AEAD / MAC tag, or collide `sinha_hash` faster than brute force? Try the attack walkthrough in `../sinha/crack-try/crack_attempt_demo.py` and email any working PoC or cryptanalytic write-up to **[ishan.kodithuwakku.official@gmail.com](mailto:ishan.kodithuwakku.official@gmail.com)**.

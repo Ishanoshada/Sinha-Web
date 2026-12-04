@@ -556,6 +556,10 @@ Syndrome decoding: S0 = p'_0 ^ r0, S1 = p'_1 ^ r1
   S0 == 0 and S1 != 0  -> fix check1: r1 ^= S1
   S0 != 0 and S1 != 0  -> index i = (LOG6[S1] - LOG6[S0]) mod 63
                           if i &lt; k: fix d'_i ^= S0 else: uncorrectable</pre>
+
+          <hr class="divider">
+          <h3>Open Cryptanalysis Challenge</h3>
+          <p class="muted">Think you can crack <code>SinhaPerm</code>, forge a 128-bit AEAD/MAC tag, or collide <code>sinha_hash</code> faster than brute force? Try the attack walkthrough in <code>crack-try/crack_attempt_demo.py</code> and send any real PoC to <a href="mailto:ishan.kodithuwakku.official@gmail.com">ishan.kodithuwakku.official@gmail.com</a>.</p>
         </div>
       </div>
     </section>
@@ -682,6 +686,8 @@ print(pt)</pre>
         <a href="https://github.com/ishanoshada" target="_blank" rel="noopener noreferrer">github.com/ishanoshada</a>
         <span aria-hidden="true">·</span>
         <a href="https://github.com/ishanoshada/Sinha" target="_blank" rel="noopener noreferrer">github.com/ishanoshada/Sinha</a>
+        <span aria-hidden="true">·</span>
+        <a href="mailto:ishan.kodithuwakku.official@gmail.com">Cryptanalysis Challenge</a>
       </div>
     </div>
   </footer>

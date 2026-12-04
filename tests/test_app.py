@@ -75,6 +75,7 @@ def test_security_headers_and_csp(client):
     assert 'id="tab-docs-math"' in html
     assert 'id="tab-docs-api"' in html
     assert 'https://sinha.ishanoshada.com' in html
+    assert 'href="mailto:ishan.kodithuwakku.official@gmail.com"' in html
     assert "\u2014" not in html
 
 
@@ -158,11 +159,10 @@ def test_rate_limiter_bounds_memory():
 
 def test_vercel_config_and_entrypoint():
     cfg = json.loads((WEB_ROOT / "vercel.json").read_text(encoding="utf-8"))
-    assert cfg["rewrites"] == [{"source": "/(.*)", "destination": "/api/index"}]
-    assert cfg["functions"]["api/index.py"]["maxDuration"] == 30
+    assert cfg["functions"]["app.py"]["maxDuration"] == 30
 
-    from api.index import app as vercel_app
-    with vercel_app.test_client() as c:
+    from app import app as root_app
+    with root_app.test_client() as c:
         res = c.get("/health")
         assert res.status_code == 200
         assert res.get_json()["status"] == "ok"
