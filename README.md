@@ -1,6 +1,6 @@
 # Sinha Web
 
-A web-hardened Flask web application and REST API for **Sinha (`v1.0.0`)** - a zero-dependency cryptographic and encoding toolkit built around a 512-bit wide-trail SPN (`SinhaPerm`) and sponge XOF that encodes keys, ciphertexts, hashes, and MAC tags in a **64-letter Sinhala alphabet**.
+A web-hardened Flask web application and REST API for **Sinha (`v1.1.0`)** - a zero-dependency cryptographic and encoding toolkit built around a 512-bit wide-trail SPN (`SinhaPerm`), sponge XOF, and RSA-OAEP / RSA-PSS (`sinha.rsa`), encoding keys, ciphertexts, hashes, signatures, and MAC tags in a **64-letter Sinhala alphabet**.
 
 - **Live Web App & API:** [https://sinha.ishanoshada.com/](https://sinha.ishanoshada.com/)
 - **Core Package Repository:** [github.com/ishanoshada/Sinha](https://github.com/ishanoshada/Sinha)
@@ -25,12 +25,15 @@ A web-hardened Flask web application and REST API for **Sinha (`v1.0.0`)** - a z
 
 ## Web UI Tabs & Capabilities
 
-The single-page interface (`templates/index.html` + `static/app.js` + `static/style.css`) exposes eight tabs:
+The single-page interface (`templates/index.html` + `static/app.js` + `static/style.css`) exposes nine tabs:
 
 1. **Encrypt / Decrypt**
    - Supports **Key** (256-bit 44-letter Sinhala key), **Password** (memory-hard ROMix KDF), and **Dual (Password + Key)** modes.
    - Displays 128-bit AEAD tag authentication and Padme length-bucketed Sinhala ciphertext, with one-click key/passphrase generation and "Send to Decrypt".
-2. **File Vault**
+2. **RSA Public-Key (`v1.1.0`)**
+   - Generates Sinhala-letter RSA keypairs (`SPUB1` / `SPRV1`), optionally sealed (`SKS1`) via `scrypt` (N=2^17 default) or `sinha` ROMix, plus 16-letter public-key fingerprints (`key_fingerprint`).
+   - Hybrid **RSA-OAEP + Sinha AEAD (`SINHA-PK1`)** encryption/decryption (`encrypt_pk`, `decrypt_pk`) and **RSA-PSS** digital signatures (`sign`, `verify`).
+3. **File Vault**
    - In-memory file encryption (`<filename>.sinha.txt` download) and authenticated decryption (verifies 128-bit AEAD tag and restores raw bytes).
    - Dedicated **Generate Key** buttons on both Encrypt File and Decrypt File cards.
 3. **Keys & Password**
@@ -88,9 +91,9 @@ Security controls are implemented in `security.py`, `app.py`, `templates/index.h
   - `Cache-Control: no-store, max-age=0` and `Pragma: no-cache` on `/` and `/api/*`.
   - `Strict-Transport-Security: max-age=31536000; includeSubDomains` when `SINHA_HSTS=1` or over HTTPS.
 - **Rate Limiting & DoS Bounds:**
-  - Thread-safe sliding-window per-IP `RateLimiter` (capped at `max_keys=10000` to prevent IP-flood OOM) with separate buckets for standard endpoints (`180/min` default) and heavy KDF/cipher endpoints (`60/min` default: `/api/encrypt`, `/api/decrypt`, `/api/encrypt-file`, `/api/decrypt-file`, `/api/kdf/derive`).
+  - Thread-safe sliding-window per-IP `RateLimiter` (capped at `max_keys=10000` to prevent IP-flood OOM) with separate buckets for standard endpoints (`180/min` default) and heavy KDF/cipher/RSA endpoints (`60/min` default: `/api/encrypt`, `/api/decrypt`, `/api/encrypt-file`, `/api/decrypt-file`, `/api/kdf/derive`, `/api/rsa/keygen`, `/api/rsa/decrypt`, `/api/rsa/sign`).
   - `MAX_CONTENT_LENGTH` bounded to `2 MiB` (`2097152` bytes) by default (`413` JSON error).
-  - Server-side KDF ceiling (`SINHA_MAX_LOGN=14`, `SINHA_MAX_PASSES=2`) to protect against CPU/RAM exhaustion.
+  - Server-side KDF & RSA ceilings (`SINHA_MAX_LOGN=14`, `SINHA_MAX_PASSES=2`, `SINHA_MAX_RSA_BITS=2048`, `SINHA_MAX_SCRYPT_LOGN=18`) plus pre-allocation `SKS1` header checks to protect against CPU/RAM exhaustion.
 - **Input & Filename Hardening:** Rejects `bool` masquerading as `int`, rejects `NaN`/`Inf` floats, rejects NUL bytes (`\x00`), bounds string lengths, and sanitizes uploaded/downloaded filenames (`sanitize_download_name` stripping paths, quotes, CR/LF, semicolons, and leading dots).
 
 ### Client-Side Controls
@@ -112,7 +115,9 @@ Security controls are implemented in `security.py`, `app.py`, `templates/index.h
 | `SINHA_MAX_CONTENT_LENGTH` | `2097152` | Max upload / JSON payload size in bytes (`2 MiB`) |
 | `SINHA_MAX_LOGN` | `14` | Max ROMix `logn` allowed on Password/Dual/KDF endpoints |
 | `SINHA_MAX_PASSES` | `2` | Max ROMix passes allowed |
-| `SINHA_ALLOW_HIGH_COST` | `0` | Set `1` to allow up to `logn=22, passes=8` |
+| `SINHA_MAX_RSA_BITS` | `2048` | Max RSA modulus bit-length allowed on `/api/rsa/keygen` |
+| `SINHA_MAX_SCRYPT_LOGN` | `18` | Max `scrypt` `logn` allowed when sealing or opening `SKS1` RSA keys |
+| `SINHA_ALLOW_HIGH_COST` | `0` | Set `1` to allow up to `logn=22, passes=8`, `4096`-bit RSA, `scrypt_logn=22` |
 | `SINHA_RATE_LIMIT_DEFAULT` | `180` | Max standard `/api/*` requests per 60s per IP |
 | `SINHA_RATE_LIMIT_HEAVY` | `60` | Max heavy cipher/KDF requests per 60s per IP |
 | `SINHA_TRUST_PROXIES` | `0` (`1` on Vercel) | Number of trusted reverse proxies for `ProxyFix` |
@@ -265,6 +270,16 @@ curl -b cookies.txt -X POST https://sinha.ishanoshada.com/api/encrypt-file \
 | `POST /api/check/correct` | `correct_check` | `{"text"}` | `{"corrected","status"}` |
 | `POST /api/kdf/derive` | `derive_key` | `{"password","salt","logn":10,"passes":1}` | `{"key_hex","key_letters","logn","passes"}` |
 | `POST /api/xof` | `xof` | `{"data","outlen":32,"domain":8}` | `{"hex","letters","outlen","domain"}` |
+
+#### RSA Public-Key (`sinha.rsa`, `v1.1.0`)
+| Method & Path | `sinha` Function | Request JSON | Response JSON |
+| :--- | :--- | :--- | :--- |
+| `POST /api/rsa/keygen` | `generate_keypair`, `export_public`, `export_private` | `{"bits":2048,"password":null,"group":8,"kdf":"auto","scrypt_logn":17,"unsafe_small":false,"allow_weak":false}` | `{"public_key","private_key","fingerprint","bits","sealed","kdf"}` |
+| `POST /api/rsa/fingerprint` | `key_fingerprint` | `{"public_key","letters":16,"group":4}` | `{"fingerprint","bits","letters"}` |
+| `POST /api/rsa/encrypt` | `encrypt_pk` | `{"public_key","plaintext","group":8}` | `{"ciphertext","bits"}` |
+| `POST /api/rsa/decrypt` | `decrypt_pk` | `{"private_key","ciphertext","password":null,"kdf":"auto"}` | `{"plaintext"}` |
+| `POST /api/rsa/sign` | `sign` | `{"private_key","message","password":null,"group":8,"kdf":"auto"}` | `{"signature","bits"}` |
+| `POST /api/rsa/verify` | `verify` | `{"public_key","message","signature"}` | `{"valid","bits"}` |
 
 ### 3. Error Codes
 - `400 Bad Request`: Validation error, weak password, KDF cost out of range, tamper/auth tag failure, or wrong key/password.

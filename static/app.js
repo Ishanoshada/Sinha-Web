@@ -78,6 +78,11 @@
         "dec-key", "dec-pw", "dec-ciphertext", "dec-output",
         "file-enc-key", "file-enc-pw", "file-dec-key", "file-dec-pw",
         "keygen-out", "pp-out", "pwcheck-input", "mac-key", "mac-out",
+        "rsa-kg-pw", "rsa-pub-out", "rsa-priv-out", "rsa-fp-out",
+        "rsa-enc-pub", "rsa-enc-pt", "rsa-enc-out",
+        "rsa-dec-priv", "rsa-dec-pw", "rsa-dec-ct", "rsa-dec-out",
+        "rsa-sign-priv", "rsa-sign-pw", "rsa-sign-msg", "rsa-sig-out",
+        "rsa-ver-pub", "rsa-ver-msg", "rsa-ver-sig", "rsa-fp-pub",
       ].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.value = "";
@@ -85,6 +90,33 @@
       setStatus("Cleared keys, passwords, plaintexts, and outputs from the page.");
     });
   }
+
+  // API Docs Modal Popup
+  const apiDocsModal = document.getElementById("api-docs-modal");
+  const openApiDocsBtn = document.getElementById("btn-open-api-docs");
+  const closeApiDocsBtn = document.getElementById("btn-close-api-docs");
+  const apiDocsBackdrop = document.getElementById("api-docs-backdrop");
+
+  function openApiDocsModal() {
+    apiDocsModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    closeApiDocsBtn.focus();
+  }
+
+  function closeApiDocsModal() {
+    apiDocsModal.classList.add("hidden");
+    document.body.classList.remove("modal-open");
+    openApiDocsBtn.focus();
+  }
+
+  openApiDocsBtn.addEventListener("click", openApiDocsModal);
+  closeApiDocsBtn.addEventListener("click", closeApiDocsModal);
+  apiDocsBackdrop.addEventListener("click", closeApiDocsModal);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !apiDocsModal.classList.contains("hidden")) {
+      closeApiDocsModal();
+    }
+  });
 
   // Tabs
   document.querySelectorAll(".tab").forEach((btn) => {
@@ -497,6 +529,187 @@
       });
       document.getElementById("check-out").textContent =
         `Corrected: ${res.corrected}\nStatus   : ${res.status}`;
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  // RSA Public-Key (v1.1.0)
+  function toggleRsaSinhaOpts(selectId, optsId) {
+    const kdfVal = document.getElementById(selectId).value;
+    document.getElementById(optsId).classList.toggle("hidden", kdfVal !== "sinha");
+  }
+
+  document.getElementById("rsa-kg-kdf").addEventListener("change", () =>
+    toggleRsaSinhaOpts("rsa-kg-kdf", "rsa-kg-sinha-opts")
+  );
+  document.getElementById("rsa-dec-kdf").addEventListener("change", () =>
+    toggleRsaSinhaOpts("rsa-dec-kdf", "rsa-dec-sinha-opts")
+  );
+  document.getElementById("rsa-sign-kdf").addEventListener("change", () =>
+    toggleRsaSinhaOpts("rsa-sign-kdf", "rsa-sign-sinha-opts")
+  );
+
+  document.getElementById("btn-rsa-fill-pw").addEventListener("click", async () => {
+    try {
+      const res = await apiJson("/api/passphrase", { bits: 128, per_word: 3 });
+      const pwEl = document.getElementById("rsa-kg-pw");
+      pwEl.value = res.passphrase;
+      pwEl.type = "text";
+      setStatus(`Generated passphrase (~${res.estimated_bits} bits).`);
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  document.getElementById("rsa-keygen-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const pw = document.getElementById("rsa-kg-pw").value;
+      const res = await apiJson("/api/rsa/keygen", {
+        bits: Number(document.getElementById("rsa-bits").value),
+        kdf: document.getElementById("rsa-kg-kdf").value,
+        scrypt_logn: Number(document.getElementById("rsa-scrypt-logn").value),
+        logn: Number(document.getElementById("rsa-kg-logn").value),
+        passes: Number(document.getElementById("rsa-kg-passes").value),
+        unsafe_low_cost: document.getElementById("rsa-kg-lowcost").checked,
+        password: pw || null,
+        unsafe_small: document.getElementById("rsa-unsafe-small").checked,
+        allow_weak: document.getElementById("rsa-allow-weak").checked,
+      });
+      document.getElementById("rsa-fp-out").value = res.fingerprint;
+      document.getElementById("rsa-pub-out").value = res.public_key;
+      document.getElementById("rsa-priv-out").value = res.private_key;
+      setStatus(`Generated ${res.bits}-bit RSA keypair${res.sealed ? ` (sealed via ${res.kdf})` : ""}.`);
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  document.getElementById("btn-rsa-apply-keys").addEventListener("click", () => {
+    const pub = document.getElementById("rsa-pub-out").value;
+    const priv = document.getElementById("rsa-priv-out").value;
+    const pw = document.getElementById("rsa-kg-pw").value;
+    if (!pub && !priv) return;
+    if (pub) {
+      document.getElementById("rsa-enc-pub").value = pub;
+      document.getElementById("rsa-ver-pub").value = pub;
+      document.getElementById("rsa-fp-pub").value = pub;
+    }
+    if (priv) {
+      document.getElementById("rsa-dec-priv").value = priv;
+      document.getElementById("rsa-sign-priv").value = priv;
+    }
+    if (pw) {
+      document.getElementById("rsa-dec-pw").value = pw;
+      document.getElementById("rsa-sign-pw").value = pw;
+    }
+    const kgKdf = document.getElementById("rsa-kg-kdf").value;
+    document.getElementById("rsa-dec-kdf").value = kgKdf;
+    document.getElementById("rsa-sign-kdf").value = kgKdf;
+    document.getElementById("rsa-dec-logn").value = document.getElementById("rsa-kg-logn").value;
+    document.getElementById("rsa-sign-logn").value = document.getElementById("rsa-kg-logn").value;
+    document.getElementById("rsa-dec-passes").value = document.getElementById("rsa-kg-passes").value;
+    document.getElementById("rsa-sign-passes").value = document.getElementById("rsa-kg-passes").value;
+    document.getElementById("rsa-dec-lowcost").checked = document.getElementById("rsa-kg-lowcost").checked;
+    document.getElementById("rsa-sign-lowcost").checked = document.getElementById("rsa-kg-lowcost").checked;
+    toggleRsaSinhaOpts("rsa-dec-kdf", "rsa-dec-sinha-opts");
+    toggleRsaSinhaOpts("rsa-sign-kdf", "rsa-sign-sinha-opts");
+    setStatus("Filled RSA keys into Encrypt/Decrypt and Sign/Verify forms.");
+  });
+
+  document.getElementById("rsa-fp-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiJson("/api/rsa/fingerprint", {
+        public_key: document.getElementById("rsa-fp-pub").value,
+      });
+      document.getElementById("rsa-fp-check-out").textContent =
+        `Fingerprint: ${res.fingerprint}\nModulus    : ${res.bits} bits`;
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  document.getElementById("rsa-enc-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiJson("/api/rsa/encrypt", {
+        public_key: document.getElementById("rsa-enc-pub").value,
+        plaintext: document.getElementById("rsa-enc-pt").value,
+      });
+      document.getElementById("rsa-enc-out").value = res.ciphertext;
+      setStatus(`Encrypted with ${res.bits}-bit RSA-OAEP + Sinha AEAD.`);
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  document.getElementById("btn-rsa-send-dec").addEventListener("click", () => {
+    const ct = document.getElementById("rsa-enc-out").value;
+    if (!ct) return;
+    document.getElementById("rsa-dec-ct").value = ct;
+  });
+
+  document.getElementById("rsa-dec-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const pw = document.getElementById("rsa-dec-pw").value;
+      const res = await apiJson("/api/rsa/decrypt", {
+        private_key: document.getElementById("rsa-dec-priv").value,
+        ciphertext: document.getElementById("rsa-dec-ct").value,
+        password: pw || null,
+        kdf: document.getElementById("rsa-dec-kdf").value,
+        logn: Number(document.getElementById("rsa-dec-logn").value),
+        passes: Number(document.getElementById("rsa-dec-passes").value),
+        unsafe_low_cost: document.getElementById("rsa-dec-lowcost").checked,
+      });
+      document.getElementById("rsa-dec-out").value = res.plaintext;
+      setStatus("RSA hybrid ciphertext verified and decrypted.");
+    } catch (err) {
+      document.getElementById("rsa-dec-out").value = "";
+      setStatus(err.message, true);
+    }
+  });
+
+  document.getElementById("rsa-sign-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const pw = document.getElementById("rsa-sign-pw").value;
+      const res = await apiJson("/api/rsa/sign", {
+        private_key: document.getElementById("rsa-sign-priv").value,
+        message: document.getElementById("rsa-sign-msg").value,
+        password: pw || null,
+        kdf: document.getElementById("rsa-sign-kdf").value,
+        logn: Number(document.getElementById("rsa-sign-logn").value),
+        passes: Number(document.getElementById("rsa-sign-passes").value),
+        unsafe_low_cost: document.getElementById("rsa-sign-lowcost").checked,
+      });
+      document.getElementById("rsa-sig-out").value = res.signature;
+      setStatus(`Signed with ${res.bits}-bit RSA-PSS.`);
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  document.getElementById("btn-rsa-send-verify").addEventListener("click", () => {
+    const sig = document.getElementById("rsa-sig-out").value;
+    if (!sig) return;
+    document.getElementById("rsa-ver-msg").value = document.getElementById("rsa-sign-msg").value;
+    document.getElementById("rsa-ver-sig").value = sig;
+  });
+
+  document.getElementById("rsa-verify-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiJson("/api/rsa/verify", {
+        public_key: document.getElementById("rsa-ver-pub").value,
+        message: document.getElementById("rsa-ver-msg").value,
+        signature: document.getElementById("rsa-ver-sig").value,
+      });
+      document.getElementById("rsa-verify-out").textContent =
+        res.valid ? `VALID RSA-PSS SIGNATURE (${res.bits}-bit)` : "INVALID SIGNATURE";
+      setStatus(res.valid ? "Signature verified." : "Invalid RSA-PSS signature.", !res.valid);
     } catch (err) {
       setStatus(err.message, true);
     }

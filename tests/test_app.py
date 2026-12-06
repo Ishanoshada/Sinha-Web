@@ -15,6 +15,8 @@ if str(WEB_ROOT) not in sys.path:
 from app import create_app
 from security import RateLimiter
 from sinha import ALPHABET
+from sinha.encoding import _from_letters, _to_letters
+from sinha.rsa.keys import SEAL_TAG
 
 
 @pytest.fixture()
@@ -68,12 +70,14 @@ def test_security_headers_and_csp(client):
     assert 'href="https://github.com/ishanoshada"' in html
     assert 'href="https://github.com/ishanoshada/Sinha"' in html
     assert 'rel="noopener noreferrer"' in html
+    assert 'data-tab="rsa"' in html
     assert 'data-tab="docs-cipher"' in html
     assert 'data-tab="docs-math"' in html
-    assert 'data-tab="docs-api"' in html
+    assert 'id="btn-open-api-docs"' in html
+    assert 'id="api-docs-modal"' in html
+    assert 'id="tab-rsa"' in html
     assert 'id="tab-docs-cipher"' in html
     assert 'id="tab-docs-math"' in html
-    assert 'id="tab-docs-api"' in html
     assert 'https://sinha.ishanoshada.com' in html
     assert 'href="mailto:ishan.kodithuwakku.official@gmail.com"' in html
     assert "\u2014" not in html
@@ -466,3 +470,158 @@ def test_hash_mac_roll_check_and_password_endpoints(client):
     xres = _post_json(client, "/api/xof", {"data": "hello", "outlen": 32, "domain": 8}, tok)
     assert xres.status_code == 200
     assert len(xres.get_json()["hex"]) == 64
+
+
+def test_rsa_endpoints_and_security_bounds(client):
+    tok = _csrf(client)
+
+    # Reject < 2048 bits without unsafe_small and reject > max_rsa_bits
+    small_denied = _post_json(client, "/api/rsa/keygen", {"bits": 1024}, tok)
+    assert small_denied.status_code == 400
+    too_big = _post_json(client, "/api/rsa/keygen", {"bits": 4096}, tok)
+    assert too_big.status_code == 400
+
+    # Generate 1024-bit test keypair with scrypt sealing (fast for test)
+    pp = _post_json(client, "/api/passphrase", {"bits": 128}, tok).get_json()["passphrase"]
+    kg = _post_json(
+        client,
+        "/api/rsa/keygen",
+        {"bits": 1024, "unsafe_small": True, "password": pp, "scrypt_logn": 15},
+        tok,
+    )
+    assert kg.status_code == 200
+    kg_data = kg.get_json()
+    assert kg_data["sealed"] is True
+    assert kg_data["kdf"] == "auto"
+    pub = kg_data["public_key"]
+    priv = kg_data["private_key"]
+
+    # Fingerprint endpoint
+    fp = _post_json(client, "/api/rsa/fingerprint", {"public_key": pub}, tok)
+    assert fp.status_code == 200
+    assert fp.get_json()["fingerprint"] == kg_data["fingerprint"]
+
+    # Hybrid encrypt & decrypt
+    enc = _post_json(client, "/api/rsa/encrypt", {"public_key": pub, "plaintext": "ආයුබෝවන් RSA"}, tok)
+    assert enc.status_code == 200
+    ct = enc.get_json()["ciphertext"]
+
+    dec = _post_json(
+        client,
+        "/api/rsa/decrypt",
+        {"private_key": priv, "ciphertext": ct, "password": pp},
+        tok,
+    )
+    assert dec.status_code == 200
+    assert dec.get_json()["plaintext"] == "ආයුබෝවන් RSA"
+
+    # Wrong password rejected
+    bad_pw = _post_json(
+        client,
+        "/api/rsa/decrypt",
+        {"private_key": priv, "ciphertext": ct, "password": "wrong-password"},
+        tok,
+    )
+    assert bad_pw.status_code == 400
+
+    # Tampered ciphertext rejected with uniform SinhaRSAError (400)
+    tampered = ct[:-1] + ALPHABET[(ALPHABET.index(ct[-1]) + 1) % 64]
+    bad_ct = _post_json(
+        client,
+        "/api/rsa/decrypt",
+        {"private_key": priv, "ciphertext": tampered, "password": pp},
+        tok,
+    )
+    assert bad_ct.status_code == 400
+
+    # Hostile SKS1 scrypt log_n=22 header rejected before allocation
+    raw_priv = bytearray(_from_letters(priv))
+    assert raw_priv[:4] == SEAL_TAG
+    raw_priv[4] = 22
+    hostile_priv = _to_letters(bytes(raw_priv))
+    hostile_res = _post_json(
+        client,
+        "/api/rsa/decrypt",
+        {"private_key": hostile_priv, "ciphertext": ct, "password": pp},
+        tok,
+    )
+    assert hostile_res.status_code == 400
+    assert "exceeds server limit" in hostile_res.get_json()["error"]
+
+    # RSA-PSS sign & verify
+    sig_res = _post_json(
+        client,
+        "/api/rsa/sign",
+        {"private_key": priv, "message": "pay 100 LKR", "password": pp},
+        tok,
+    )
+    assert sig_res.status_code == 200
+    sig = sig_res.get_json()["signature"]
+
+    v_ok = _post_json(
+        client,
+        "/api/rsa/verify",
+        {"public_key": pub, "message": "pay 100 LKR", "signature": sig},
+        tok,
+    )
+    assert v_ok.status_code == 200 and v_ok.get_json()["valid"] is True
+
+    v_bad = _post_json(
+        client,
+        "/api/rsa/verify",
+        {"public_key": pub, "message": "pay 900 LKR", "signature": sig},
+        tok,
+    )
+    assert v_bad.status_code == 200 and v_bad.get_json()["valid"] is False
+
+    # Sinha-ROMix sealed private key flow (kdf="sinha")
+    kg_sinha = _post_json(
+        client,
+        "/api/rsa/keygen",
+        {
+            "bits": 1024,
+            "unsafe_small": True,
+            "password": pp,
+            "kdf": "sinha",
+            "logn": 8,
+            "passes": 1,
+            "unsafe_low_cost": True,
+        },
+        tok,
+    )
+    assert kg_sinha.status_code == 200
+    sk_pub = kg_sinha.get_json()["public_key"]
+    sk_priv = kg_sinha.get_json()["private_key"]
+
+    sk_ct = _post_json(
+        client,
+        "/api/rsa/encrypt",
+        {"public_key": sk_pub, "plaintext": "romix-rsa-secret"},
+        tok,
+    ).get_json()["ciphertext"]
+
+    # kdf="auto" refuses Sinha-ROMix sealed keys intentionally
+    assert _post_json(
+        client,
+        "/api/rsa/decrypt",
+        {"private_key": sk_priv, "ciphertext": sk_ct, "password": pp},
+        tok,
+    ).status_code == 400
+
+    # Passing kdf="sinha" + matching logn/passes/unsafe_low_cost succeeds
+    sk_dec = _post_json(
+        client,
+        "/api/rsa/decrypt",
+        {
+            "private_key": sk_priv,
+            "ciphertext": sk_ct,
+            "password": pp,
+            "kdf": "sinha",
+            "logn": 8,
+            "passes": 1,
+            "unsafe_low_cost": True,
+        },
+        tok,
+    )
+    assert sk_dec.status_code == 200
+    assert sk_dec.get_json()["plaintext"] == "romix-rsa-secret"

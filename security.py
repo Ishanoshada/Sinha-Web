@@ -152,6 +152,9 @@ def init_security(app):
         "api_encrypt_file",
         "api_decrypt_file",
         "api_kdf_derive",
+        "api_rsa_keygen",
+        "api_rsa_decrypt",
+        "api_rsa_sign",
     }
 
     @app.before_request

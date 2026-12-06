@@ -26,26 +26,39 @@ from sinha import (
     RATE,
     ROUNDS,
     SinhaRoll,
+    SinhaRSAError,
     TAG_LEN,
     WeakPasswordError,
     check_letters,
     correct_check,
     crack_time,
     decrypt,
+    decrypt_pk,
     derive_key,
     encrypt,
+    encrypt_pk,
     estimate_entropy,
+    export_private,
+    export_public,
     fingerprint,
     generate_key,
+    generate_keypair,
     generate_passphrase,
+    import_private,
+    import_public,
+    key_fingerprint,
     mac_verify,
+    sign,
     sinha_hash,
     sinha_mac,
+    verify,
     verify_check,
     with_check,
     xof,
 )
-from sinha.encoding import _to_letters
+from sinha.encoding import _from_letters, _to_letters
+from sinha.rsa.constants import HARD_MIN_BITS as RSA_HARD_MIN_BITS, MIN_BITS as RSA_MIN_BITS
+from sinha.rsa.keys import SCRYPT_AVAILABLE, SCRYPT_LOGN, SCRYPT_MIN_LOGN, SEAL_TAG
 
 from security import (
     UnsupportedMediaError,
@@ -124,6 +137,49 @@ def _resolve_crypto_params(mode, key, password, logn, passes, unsafe_low_cost, a
     return resolved_key, resolved_pw, logn, passes, unsafe_low_cost
 
 
+def _check_sks1_header_cost(private_key_text, app):
+    """Reject hostile scrypt log_n in SKS1 key headers before allocating memory."""
+    blob = _from_letters(private_key_text)
+    if len(blob) >= 5 and blob[:4] == SEAL_TAG:
+        max_scrypt = app.config.get("MAX_WEB_SCRYPT_LOGN", 18)
+        if blob[4] > max_scrypt:
+            raise ValidationError(
+                f"Private key scrypt logn={blob[4]} exceeds server limit ({max_scrypt})"
+            )
+
+
+def _resolve_rsa_kdf_params(kdf, password, scrypt_logn, logn, passes, unsafe_low_cost, app, *, is_seal):
+    if kdf not in {"auto", "scrypt", "sinha"}:
+        raise ValidationError("kdf must be one of: auto, scrypt, sinha")
+    if password == "":
+        password = None
+    if password is None:
+        return kdf, None, SCRYPT_LOGN, MIN_LOGN, 1, False
+
+    allow_high = app.config.get("ALLOW_HIGH_COST", False)
+    max_scrypt = 22 if allow_high else app.config.get("MAX_WEB_SCRYPT_LOGN", 18)
+    if is_seal and not (SCRYPT_MIN_LOGN <= scrypt_logn <= max_scrypt):
+        raise ValidationError(
+            f"scrypt_logn must be between {SCRYPT_MIN_LOGN} and {max_scrypt} on this server"
+        )
+    if kdf == "sinha":
+        max_logn = 22 if allow_high else app.config.get("MAX_WEB_LOGN", 14)
+        max_passes = 8 if allow_high else app.config.get("MAX_WEB_PASSES", 2)
+        if not (8 <= logn <= max_logn):
+            raise ValidationError(
+                f"KDF logn must be between 8 and {max_logn} on this server"
+            )
+        if not (1 <= passes <= max_passes):
+            raise ValidationError(
+                f"KDF passes must be between 1 and {max_passes} on this server"
+            )
+        if not unsafe_low_cost and logn < MIN_LOGN:
+            raise ValidationError(
+                f"logn={logn} requires unsafe_low_cost=true (minimum standard cost is {MIN_LOGN})"
+            )
+    return kdf, password, scrypt_logn, logn, passes, unsafe_low_cost
+
+
 def create_app(test_config=None):
     """Application factory creating a web-hardened Flask app for Sinha."""
     app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -145,6 +201,8 @@ def create_app(test_config=None):
         RATE_LIMIT_HEAVY=_env_int("SINHA_RATE_LIMIT_HEAVY", 60),
         MAX_WEB_LOGN=_env_int("SINHA_MAX_LOGN", 14),
         MAX_WEB_PASSES=_env_int("SINHA_MAX_PASSES", 2),
+        MAX_WEB_RSA_BITS=_env_int("SINHA_MAX_RSA_BITS", 2048),
+        MAX_WEB_SCRYPT_LOGN=_env_int("SINHA_MAX_SCRYPT_LOGN", 18),
         ALLOW_HIGH_COST=_env_bool("SINHA_ALLOW_HIGH_COST", False),
         TRUSTED_HOSTS=tuple(h.lower() for h in _env_csv("SINHA_TRUSTED_HOSTS")),
         TRUSTED_ORIGINS=_env_csv("SINHA_TRUSTED_ORIGINS"),
@@ -180,6 +238,9 @@ def create_app(test_config=None):
             max_logn=app.config["MAX_WEB_LOGN"],
             max_passes=app.config["MAX_WEB_PASSES"],
             max_upload_mb=round(app.config["MAX_CONTENT_LENGTH"] / (1024 * 1024), 2),
+            max_rsa_bits=app.config["MAX_WEB_RSA_BITS"],
+            max_scrypt_logn=app.config["MAX_WEB_SCRYPT_LOGN"],
+            scrypt_available=SCRYPT_AVAILABLE,
             base_url=app.config["PUBLIC_BASE_URL"],
         )
 
@@ -207,11 +268,17 @@ def create_app(test_config=None):
                 "hash_letters": HASH_LETTERS,
                 "min_password_bits": MIN_BITS,
                 "standard_min_logn": MIN_LOGN,
+                "rsa_min_bits": RSA_MIN_BITS,
+                "rsa_hard_min_bits": RSA_HARD_MIN_BITS,
+                "scrypt_available": SCRYPT_AVAILABLE,
+                "scrypt_default_logn": SCRYPT_LOGN,
             },
             "limits": {
                 "max_content_length": app.config["MAX_CONTENT_LENGTH"],
                 "max_web_logn": app.config["MAX_WEB_LOGN"],
                 "max_web_passes": app.config["MAX_WEB_PASSES"],
+                "max_web_rsa_bits": app.config["MAX_WEB_RSA_BITS"],
+                "max_web_scrypt_logn": app.config["MAX_WEB_SCRYPT_LOGN"],
                 "rate_limit_default_per_min": app.config["RATE_LIMIT_DEFAULT"],
                 "rate_limit_heavy_per_min": app.config["RATE_LIMIT_HEAVY"],
             },
@@ -254,6 +321,12 @@ def create_app(test_config=None):
                 {"method": "POST", "path": "/api/password/crack-time", "fn": "crack_time", "body": {"bits": 128, "guesses_per_sec": 10000000000}},
                 {"method": "POST", "path": "/api/kdf/derive", "fn": "derive_key", "body": {"password": "str", "salt": "str", "logn": 10, "passes": 1}},
                 {"method": "POST", "path": "/api/xof", "fn": "xof", "body": {"data": "str", "outlen": 32, "domain": 8}},
+                {"method": "POST", "path": "/api/rsa/keygen", "fn": "generate_keypair + export_public/private", "body": {"bits": 2048, "password": None, "group": 8, "kdf": "auto", "scrypt_logn": 17, "allow_weak": False, "unsafe_small": False}},
+                {"method": "POST", "path": "/api/rsa/fingerprint", "fn": "key_fingerprint", "body": {"public_key": "str", "letters": 16, "group": 4}},
+                {"method": "POST", "path": "/api/rsa/encrypt", "fn": "encrypt_pk", "body": {"public_key": "str", "plaintext": "str", "group": 8}},
+                {"method": "POST", "path": "/api/rsa/decrypt", "fn": "decrypt_pk", "body": {"private_key": "str", "ciphertext": "str", "password": None, "kdf": "auto", "logn": 10, "passes": 1, "unsafe_low_cost": True}},
+                {"method": "POST", "path": "/api/rsa/sign", "fn": "sign", "body": {"private_key": "str", "message": "str", "password": None, "group": 8, "kdf": "auto", "logn": 10, "passes": 1, "unsafe_low_cost": True}},
+                {"method": "POST", "path": "/api/rsa/verify", "fn": "verify", "body": {"public_key": "str", "message": "str", "signature": "str"}},
             ],
         })
 
@@ -685,6 +758,157 @@ def create_app(test_config=None):
                 "outlen": outlen,
                 "domain": domain,
             })
+        except (ValidationError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.post("/api/rsa/keygen")
+    def api_rsa_keygen():
+        try:
+            data = require_json() if request.data else {}
+            allow_high = app.config.get("ALLOW_HIGH_COST", False)
+            max_bits = 4096 if allow_high else app.config.get("MAX_WEB_RSA_BITS", 2048)
+            bits = optional_int(data, "bits", RSA_MIN_BITS, min_val=RSA_HARD_MIN_BITS, max_val=max_bits)
+            if bits % 16:
+                raise ValidationError("Field 'bits' must be a multiple of 16")
+            unsafe_small = optional_bool(data, "unsafe_small", False)
+            if bits < RSA_MIN_BITS and not unsafe_small:
+                raise ValidationError(
+                    f"bits must be >= {RSA_MIN_BITS} (set unsafe_small=true for >= {RSA_HARD_MIN_BITS})"
+                )
+            group = optional_int(data, "group", 8, min_val=0, max_val=64)
+            password = require_str(data, "password", required=False, allow_empty=True, max_len=4096)
+            kdf = require_str(data, "kdf", required=False) or "auto"
+            scrypt_logn = optional_int(data, "scrypt_logn", SCRYPT_LOGN, min_val=SCRYPT_MIN_LOGN, max_val=22)
+            logn = optional_int(data, "logn", 10, min_val=8, max_val=22)
+            passes = optional_int(data, "passes", 1, min_val=1, max_val=8)
+            allow_weak = optional_bool(data, "allow_weak", False)
+            unsafe_low_cost = optional_bool(data, "unsafe_low_cost", True)
+
+            r_kdf, r_pw, r_scrypt, r_logn, r_passes, r_low = _resolve_rsa_kdf_params(
+                kdf, password, scrypt_logn, logn, passes, unsafe_low_cost, app, is_seal=True
+            )
+            public, private = generate_keypair(bits, unsafe_small=unsafe_small)
+            pub_text = export_public(public, group=group)
+            priv_text = export_private(
+                private,
+                password=r_pw,
+                group=group,
+                kdf=r_kdf,
+                scrypt_logn=r_scrypt,
+                logn=r_logn,
+                passes=r_passes,
+                allow_weak=allow_weak,
+                unsafe_low_cost=r_low,
+            )
+            return jsonify({
+                "public_key": pub_text,
+                "private_key": priv_text,
+                "fingerprint": key_fingerprint(public),
+                "bits": public.bits,
+                "sealed": r_pw is not None,
+                "kdf": r_kdf if r_pw is not None else None,
+            })
+        except (ValidationError, WeakPasswordError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.post("/api/rsa/fingerprint")
+    def api_rsa_fingerprint():
+        try:
+            data = require_json()
+            pub_text = require_str(data, "public_key", max_len=32_768)
+            letters = optional_int(data, "letters", 16, min_val=4, max_val=43)
+            group = optional_int(data, "group", 4, min_val=0, max_val=64)
+            public = import_public(pub_text)
+            return jsonify({
+                "fingerprint": key_fingerprint(public, letters=letters, group=group),
+                "bits": public.bits,
+                "letters": letters,
+            })
+        except (ValidationError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.post("/api/rsa/encrypt")
+    def api_rsa_encrypt():
+        try:
+            data = require_json()
+            pub_text = require_str(data, "public_key", max_len=32_768)
+            plaintext = require_str(data, "plaintext", allow_empty=True, max_len=512_000)
+            group = optional_int(data, "group", 8, min_val=0, max_val=64)
+            public = import_public(pub_text)
+            token = encrypt_pk(plaintext, public, group=group)
+            return jsonify({"ciphertext": token, "bits": public.bits})
+        except (ValidationError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.post("/api/rsa/decrypt")
+    def api_rsa_decrypt():
+        try:
+            data = require_json()
+            priv_text = require_str(data, "private_key", max_len=65_536)
+            ciphertext = require_str(data, "ciphertext", max_len=1_024_000)
+            password = require_str(data, "password", required=False, allow_empty=True, max_len=4096)
+            kdf = require_str(data, "kdf", required=False) or "auto"
+            logn = optional_int(data, "logn", 10, min_val=8, max_val=22)
+            passes = optional_int(data, "passes", 1, min_val=1, max_val=8)
+            unsafe_low_cost = optional_bool(data, "unsafe_low_cost", True)
+
+            _check_sks1_header_cost(priv_text, app)
+            r_kdf, r_pw, _r_scrypt, r_logn, r_passes, r_low = _resolve_rsa_kdf_params(
+                kdf, password, SCRYPT_LOGN, logn, passes, unsafe_low_cost, app, is_seal=False
+            )
+            private = import_private(
+                priv_text,
+                password=r_pw,
+                kdf=r_kdf,
+                logn=r_logn,
+                passes=r_passes,
+                unsafe_low_cost=r_low,
+            )
+            plaintext = decrypt_pk(ciphertext, private, as_str=True)
+            return jsonify({"plaintext": plaintext})
+        except (ValidationError, SinhaRSAError, UnicodeDecodeError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.post("/api/rsa/sign")
+    def api_rsa_sign():
+        try:
+            data = require_json()
+            priv_text = require_str(data, "private_key", max_len=65_536)
+            message = require_str(data, "message", allow_empty=True, max_len=512_000)
+            password = require_str(data, "password", required=False, allow_empty=True, max_len=4096)
+            group = optional_int(data, "group", 8, min_val=0, max_val=64)
+            kdf = require_str(data, "kdf", required=False) or "auto"
+            logn = optional_int(data, "logn", 10, min_val=8, max_val=22)
+            passes = optional_int(data, "passes", 1, min_val=1, max_val=8)
+            unsafe_low_cost = optional_bool(data, "unsafe_low_cost", True)
+
+            _check_sks1_header_cost(priv_text, app)
+            r_kdf, r_pw, _r_scrypt, r_logn, r_passes, r_low = _resolve_rsa_kdf_params(
+                kdf, password, SCRYPT_LOGN, logn, passes, unsafe_low_cost, app, is_seal=False
+            )
+            private = import_private(
+                priv_text,
+                password=r_pw,
+                kdf=r_kdf,
+                logn=r_logn,
+                passes=r_passes,
+                unsafe_low_cost=r_low,
+            )
+            signature = sign(message, private, group=group)
+            return jsonify({"signature": signature, "bits": private.public.bits})
+        except (ValidationError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.post("/api/rsa/verify")
+    def api_rsa_verify():
+        try:
+            data = require_json()
+            pub_text = require_str(data, "public_key", max_len=32_768)
+            message = require_str(data, "message", allow_empty=True, max_len=512_000)
+            signature = require_str(data, "signature", max_len=65_536)
+            public = import_public(pub_text)
+            valid = verify(message, signature, public)
+            return jsonify({"valid": valid, "bits": public.bits})
         except (ValidationError, ValueError) as exc:
             return jsonify({"error": str(exc)}), 400
 
