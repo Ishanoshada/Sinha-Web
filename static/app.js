@@ -83,6 +83,7 @@
         "rsa-dec-priv", "rsa-dec-pw", "rsa-dec-ct", "rsa-dec-out",
         "rsa-sign-priv", "rsa-sign-pw", "rsa-sign-msg", "rsa-sig-out",
         "rsa-ver-pub", "rsa-ver-msg", "rsa-ver-sig", "rsa-fp-pub",
+        "jwt-enc-key", "jwt-enc-out", "jwt-dec-key", "jwt-dec-token",
       ].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.value = "";
@@ -714,4 +715,111 @@
       setStatus(err.message, true);
     }
   });
+
+  // Sinhala-JWT
+  document.getElementById("btn-jwt-genkey").addEventListener("click", async () => {
+    try {
+      const kid = document.getElementById("jwt-enc-kid").value.trim() || null;
+      const res = await apiJson("/api/jwt/keygen", { kid, group: 11 });
+      document.getElementById("jwt-enc-key").value = res.key;
+      document.getElementById("jwt-dec-key").value = res.key;
+      setStatus(`Generated JWT key (id=${res.key_id}).`);
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  document.getElementById("jwt-encode-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    let claims;
+    try {
+      claims = JSON.parse(document.getElementById("jwt-enc-claims").value || "{}");
+    } catch {
+      setStatus("Claims must be valid JSON.", true);
+      return;
+    }
+    try {
+      const res = await apiJson("/api/jwt/encode", {
+        key: document.getElementById("jwt-enc-key").value,
+        mode: document.getElementById("jwt-enc-mode").value,
+        encoding: document.getElementById("jwt-enc-encoding").value,
+        alg: document.getElementById("jwt-enc-alg").value,
+        expires_in: document.getElementById("jwt-enc-exp").value.trim() || null,
+        kid: document.getElementById("jwt-enc-kid").value.trim() || null,
+        context: document.getElementById("jwt-enc-ctx").value.trim() || null,
+        issuer: document.getElementById("jwt-enc-iss").value.trim() || null,
+        subject: document.getElementById("jwt-enc-sub").value.trim() || null,
+        audience: document.getElementById("jwt-enc-aud").value.trim() || null,
+        jti: document.getElementById("jwt-enc-jti").checked,
+        claims,
+      });
+      document.getElementById("jwt-enc-out").value = res.token;
+      setStatus(`Issued ${res.mode} JWT (${res.encoding}, ${res.alg}).`);
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  document.getElementById("btn-jwt-send-dec").addEventListener("click", () => {
+    const tok = document.getElementById("jwt-enc-out").value;
+    if (!tok) return;
+    document.getElementById("jwt-dec-token").value = tok;
+    const k = document.getElementById("jwt-enc-key").value;
+    if (k) document.getElementById("jwt-dec-key").value = k;
+    document.getElementById("jwt-dec-ctx").value = document.getElementById("jwt-enc-ctx").value;
+    document.getElementById("jwt-dec-iss").value = document.getElementById("jwt-enc-iss").value;
+    document.getElementById("jwt-dec-aud").value = document.getElementById("jwt-enc-aud").value;
+  });
+
+  document.getElementById("jwt-decode-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiJson("/api/jwt/decode", {
+        token: document.getElementById("jwt-dec-token").value,
+        key: document.getElementById("jwt-dec-key").value,
+        context: document.getElementById("jwt-dec-ctx").value.trim() || null,
+        issuer: document.getElementById("jwt-dec-iss").value.trim() || null,
+        audience: document.getElementById("jwt-dec-aud").value.trim() || null,
+        require_exp: document.getElementById("jwt-dec-req-exp").checked,
+      });
+      document.getElementById("jwt-dec-out").textContent =
+        `VALID ${res.kind.toUpperCase()} JWT (kid=${res.key_id || "-"})\n` +
+        `Header: ${JSON.stringify(res.header, null, 2)}\n` +
+        `Claims: ${JSON.stringify(res.claims, null, 2)}`;
+      setStatus("JWT verified and decoded.");
+    } catch (err) {
+      document.getElementById("jwt-dec-out").textContent = `FAILED: ${err.message}`;
+      setStatus(err.message, true);
+    }
+  });
+
+  document.getElementById("btn-jwt-inspect").addEventListener("click", async () => {
+    try {
+      const res = await apiJson("/api/jwt/inspect", {
+        token: document.getElementById("jwt-dec-token").value,
+      });
+      document.getElementById("jwt-dec-out").textContent =
+        `UNVERIFIED (${res.kind}, ${res.encoding})\n` +
+        `Header: ${JSON.stringify(res.header, null, 2)}\n` +
+        `Claims: ${JSON.stringify(res.claims, null, 2)}`;
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  async function recodeJwt(encoding) {
+    try {
+      const res = await apiJson("/api/jwt/recode", {
+        token: document.getElementById("jwt-dec-token").value,
+        encoding,
+      });
+      document.getElementById("jwt-dec-token").value = res.token;
+      setStatus(`Recoded token to ${res.encoding}.`);
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  }
+
+  document.getElementById("btn-jwt-recode-b64").addEventListener("click", () => recodeJwt("b64"));
+  document.getElementById("btn-jwt-recode-si").addEventListener("click", () => recodeJwt("sinhala"));
 })();

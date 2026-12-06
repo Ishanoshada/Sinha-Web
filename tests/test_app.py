@@ -71,11 +71,13 @@ def test_security_headers_and_csp(client):
     assert 'href="https://github.com/ishanoshada/Sinha"' in html
     assert 'rel="noopener noreferrer"' in html
     assert 'data-tab="rsa"' in html
+    assert 'data-tab="jwt"' in html
     assert 'data-tab="docs-cipher"' in html
     assert 'data-tab="docs-math"' in html
     assert 'id="btn-open-api-docs"' in html
     assert 'id="api-docs-modal"' in html
     assert 'id="tab-rsa"' in html
+    assert 'id="tab-jwt"' in html
     assert 'id="tab-docs-cipher"' in html
     assert 'id="tab-docs-math"' in html
     assert 'https://sinha.ishanoshada.com' in html
@@ -625,3 +627,103 @@ def test_rsa_endpoints_and_security_bounds(client):
     )
     assert sk_dec.status_code == 200
     assert sk_dec.get_json()["plaintext"] == "romix-rsa-secret"
+
+
+def test_jwt_endpoints_sign_encrypt_nested_keyring_inspect_recode(client):
+    tok = _csrf(client)
+
+    # 1. Keygen & context-derived subkey
+    kg1 = _post_json(client, "/api/jwt/keygen", {"kid": "k1", "group": 11}, tok)
+    assert kg1.status_code == 200
+    key1 = kg1.get_json()["key"]
+    assert kg1.get_json()["kid"] == "k1"
+
+    kg2 = _post_json(client, "/api/jwt/keygen", {"kid": "k2", "group": 11}, tok)
+    key2 = kg2.get_json()["key"]
+
+    derived = _post_json(
+        client,
+        "/api/jwt/derive",
+        {"key": key1, "context": "billing-api", "kid": "bill-1"},
+        tok,
+    )
+    assert derived.status_code == 200
+    assert derived.get_json()["key"] != key1
+
+    # 2. Encode & decode in sign, encrypt, and nested modes
+    for mode in ("sign", "encrypt", "nested"):
+        enc = _post_json(
+            client,
+            "/api/jwt/encode",
+            {
+                "key": key1,
+                "kid": "k1",
+                "mode": mode,
+                "encoding": "sinhala",
+                "alg": "SMAC144",
+                "expires_in": "15m",
+                "issuer": "sinha-api",
+                "audience": "web",
+                "subject": "user-42",
+                "jti": True,
+                "claims": {"role": "admin"},
+            },
+            tok,
+        )
+        assert enc.status_code == 200
+        jwt_tok = enc.get_json()["token"]
+
+        dec = _post_json(
+            client,
+            "/api/jwt/decode",
+            {
+                "token": jwt_tok,
+                "keys": [{"key": key2, "kid": "k2"}, {"key": key1, "kid": "k1"}],
+                "issuer": "sinha-api",
+                "audience": "web",
+                "subject": "user-42",
+            },
+            tok,
+        )
+        assert dec.status_code == 200
+        d = dec.get_json()
+        assert d["valid"] is True
+        assert d["claims"]["role"] == "admin"
+        assert d["claims"]["sub"] == "user-42"
+
+    # 3. Inspect unverified, KeyRing with string keys (no kid), & recode
+    signed_tok = _post_json(
+        client,
+        "/api/jwt/encode",
+        {"key": key1, "mode": "sign", "encoding": "sinhala", "claims": {"scope": "read"}},
+        tok,
+    ).get_json()["token"]
+
+    dec_ring = _post_json(
+        client,
+        "/api/jwt/decode",
+        {"token": signed_tok, "keys": [key2, key1]},
+        tok,
+    )
+    assert dec_ring.status_code == 200
+    assert dec_ring.get_json()["claims"]["scope"] == "read"
+
+    insp = _post_json(client, "/api/jwt/inspect", {"token": signed_tok}, tok)
+    assert insp.status_code == 200
+    assert insp.get_json()["verified"] is False
+    assert insp.get_json()["claims"]["scope"] == "read"
+
+    rec_b64 = _post_json(client, "/api/jwt/recode", {"token": signed_tok, "encoding": "b64"}, tok)
+    assert rec_b64.status_code == 200
+    b64_tok = rec_b64.get_json()["token"]
+    assert b64_tok.isascii()
+
+    # b64 token still verifies under the original key
+    dec_b64 = _post_json(client, "/api/jwt/decode", {"token": b64_tok, "key": key1}, tok)
+    assert dec_b64.status_code == 200
+    assert dec_b64.get_json()["claims"]["scope"] == "read"
+
+    # Wrong key fails verification with JWTError type
+    bad = _post_json(client, "/api/jwt/decode", {"token": b64_tok, "key": key2}, tok)
+    assert bad.status_code == 400
+    assert bad.get_json()["error_type"] == "InvalidSignatureError"

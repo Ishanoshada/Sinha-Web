@@ -368,8 +368,8 @@ main.container {
 .tab {
   flex-shrink: 0;
   white-space: nowrap;
-  padding: 10px 10px;
-  font-size: 0.81rem;
+  padding: 10px 8px;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-muted);
   border-bottom: 2px solid transparent;

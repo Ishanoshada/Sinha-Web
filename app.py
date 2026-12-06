@@ -13,6 +13,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 try:
     import sinha
     import sinha.rsa  # noqa: F401
+    import sinha.jwt  # noqa: F401
 except ImportError:
     for _mod in [m for m in sys.modules if m == "sinha" or m.startswith("sinha.")]:
         del sys.modules[_mod]
@@ -21,6 +22,7 @@ except ImportError:
         sys.path.insert(0, str(_sibling_repo))
     import sinha
     import sinha.rsa  # noqa: F401
+    import sinha.jwt  # noqa: F401
 
 from sinha import (
     ALPHABET,
@@ -61,6 +63,19 @@ from sinha import (
     xof,
 )
 from sinha.encoding import _from_letters, _to_letters
+from sinha.jwt import (
+    DEFAULT_ALG as JWT_DEFAULT_ALG,
+    MAC_ALGS as JWT_MAC_ALGS,
+    JWTError,
+    KeyRing,
+    SinhaKey,
+    decode_complete as jwt_decode_complete,
+    encode as jwt_encode,
+    inspect_unverified as jwt_inspect_unverified,
+    recode as jwt_recode,
+    token_type as jwt_token_type,
+)
+from sinha.jwt.tokens import MAX_TOKEN_SIZE as JWT_MAX_TOKEN_SIZE
 from sinha.rsa.constants import HARD_MIN_BITS as RSA_HARD_MIN_BITS, MIN_BITS as RSA_MIN_BITS
 from sinha.rsa.keys import SCRYPT_AVAILABLE, SCRYPT_LOGN, SCRYPT_MIN_LOGN, SEAL_TAG
 
@@ -184,6 +199,42 @@ def _resolve_rsa_kdf_params(kdf, password, scrypt_logn, logn, passes, unsafe_low
     return kdf, password, scrypt_logn, logn, passes, unsafe_low_cost
 
 
+def _resolve_jwt_key(key_text, *, kid=None, context=None):
+    sk = SinhaKey.from_sinha_key(key_text.strip(), kid=None if context else kid)
+    if context:
+        return sk.derive(context, kid=kid)
+    return sk
+
+
+def _optional_jwt_duration(data, field, default):
+    if field not in data or data[field] is None or data[field] == "":
+        return default
+    val = data[field]
+    if isinstance(val, bool) or not isinstance(val, (int, float, str)):
+        raise ValidationError(f"Field '{field}' must be a number or duration string")
+    if isinstance(val, str) and (len(val) > 64 or "\x00" in val):
+        raise ValidationError(f"Field '{field}' is invalid")
+    return val
+
+
+def _optional_str_list(data, field, *, max_items=16, max_len=256):
+    if field not in data or data[field] is None:
+        return None
+    val = data[field]
+    if isinstance(val, str):
+        if "\x00" in val or len(val) > max_len:
+            raise ValidationError(f"Field '{field}' is invalid")
+        return val
+    if not isinstance(val, list) or len(val) > max_items:
+        raise ValidationError(f"Field '{field}' must be a string or list of <= {max_items} strings")
+    out = []
+    for item in val:
+        if not isinstance(item, str) or "\x00" in item or not item or len(item) > max_len:
+            raise ValidationError(f"Field '{field}' entries must be non-empty strings")
+        out.append(item)
+    return out
+
+
 def create_app(test_config=None):
     """Application factory creating a web-hardened Flask app for Sinha."""
     app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -276,6 +327,11 @@ def create_app(test_config=None):
                 "rsa_hard_min_bits": RSA_HARD_MIN_BITS,
                 "scrypt_available": SCRYPT_AVAILABLE,
                 "scrypt_default_logn": SCRYPT_LOGN,
+                "jwt_default_alg": JWT_DEFAULT_ALG,
+                "jwt_mac_algs": list(JWT_MAC_ALGS),
+                "jwt_modes": ["sign", "encrypt", "nested"],
+                "jwt_encodings": ["sinhala", "b64"],
+                "jwt_max_token_size": JWT_MAX_TOKEN_SIZE,
             },
             "limits": {
                 "max_content_length": app.config["MAX_CONTENT_LENGTH"],
@@ -331,6 +387,12 @@ def create_app(test_config=None):
                 {"method": "POST", "path": "/api/rsa/decrypt", "fn": "decrypt_pk", "body": {"private_key": "str", "ciphertext": "str", "password": None, "kdf": "auto", "logn": 10, "passes": 1, "unsafe_low_cost": True}},
                 {"method": "POST", "path": "/api/rsa/sign", "fn": "sign", "body": {"private_key": "str", "message": "str", "password": None, "group": 8, "kdf": "auto", "logn": 10, "passes": 1, "unsafe_low_cost": True}},
                 {"method": "POST", "path": "/api/rsa/verify", "fn": "verify", "body": {"public_key": "str", "message": "str", "signature": "str"}},
+                {"method": "POST", "path": "/api/jwt/keygen", "fn": "SinhaKey.generate", "body": {"kid": None, "group": 11}},
+                {"method": "POST", "path": "/api/jwt/derive", "fn": "SinhaKey.derive", "body": {"key": "44-letter", "context": "billing-api", "kid": None, "group": 11}},
+                {"method": "POST", "path": "/api/jwt/encode", "fn": "jwt.encode", "body": {"claims": {"role": "admin"}, "key": "44-letter", "mode": "sign|encrypt|nested", "encoding": "sinhala|b64", "alg": "SMAC144|SMAC240", "expires_in": "15m", "issuer": None, "audience": None, "subject": None, "jti": True}},
+                {"method": "POST", "path": "/api/jwt/decode", "fn": "jwt.decode_complete", "body": {"token": "str", "key": "44-letter", "keys": None, "encryption_key": None, "issuer": None, "audience": None, "subject": None, "require_exp": True, "leeway": 0}},
+                {"method": "POST", "path": "/api/jwt/inspect", "fn": "jwt.inspect_unverified", "body": {"token": "str"}},
+                {"method": "POST", "path": "/api/jwt/recode", "fn": "jwt.recode", "body": {"token": "str", "encoding": "b64|sinhala"}},
             ],
         })
 
@@ -915,6 +977,216 @@ def create_app(test_config=None):
             return jsonify({"valid": valid, "bits": public.bits})
         except (ValidationError, ValueError) as exc:
             return jsonify({"error": str(exc)}), 400
+
+    @app.post("/api/jwt/keygen")
+    def api_jwt_keygen():
+        try:
+            data = require_json() if request.data else {}
+            kid = require_str(data, "kid", required=False, allow_empty=False, max_len=64)
+            group = optional_int(data, "group", 11, min_val=0, max_val=44)
+            sk = SinhaKey.generate(kid=kid)
+            return jsonify({
+                "key": sk.to_sinha_key(group=group),
+                "kid": sk.kid,
+                "fingerprint": sk.fingerprint,
+                "key_id": sk.key_id,
+            })
+        except (ValidationError, JWTError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.post("/api/jwt/derive")
+    def api_jwt_derive():
+        try:
+            data = require_json()
+            key_text = require_str(data, "key", max_len=256)
+            context = require_str(data, "context", max_len=256)
+            kid = require_str(data, "kid", required=False, allow_empty=False, max_len=64)
+            group = optional_int(data, "group", 11, min_val=0, max_val=44)
+            sub = _resolve_jwt_key(key_text, kid=kid, context=context)
+            return jsonify({
+                "key": sub.to_sinha_key(group=group),
+                "kid": sub.kid,
+                "fingerprint": sub.fingerprint,
+                "key_id": sub.key_id,
+            })
+        except (ValidationError, JWTError, ValueError) as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.post("/api/jwt/encode")
+    def api_jwt_encode():
+        try:
+            data = require_json()
+            claims = data.get("claims", {})
+            if claims is None:
+                claims = {}
+            if not isinstance(claims, dict):
+                raise ValidationError("Field 'claims' must be a JSON object")
+            headers = data.get("headers")
+            if headers is not None and not isinstance(headers, dict):
+                raise ValidationError("Field 'headers' must be a JSON object")
+            key_text = require_str(data, "key", max_len=256)
+            kid = require_str(data, "kid", required=False, allow_empty=False, max_len=64)
+            context = require_str(data, "context", required=False, allow_empty=False, max_len=256)
+            mode = require_str(data, "mode", required=False) or "sign"
+            alg = require_str(data, "alg", required=False) or JWT_DEFAULT_ALG
+            encoding = require_str(data, "encoding", required=False) or "sinhala"
+            enc_key_text = require_str(
+                data, "encryption_key", required=False, allow_empty=True, max_len=256
+            )
+            issuer = require_str(data, "issuer", required=False, allow_empty=False, max_len=256)
+            subject = require_str(data, "subject", required=False, allow_empty=False, max_len=256)
+            audience = _optional_str_list(data, "audience")
+            expires_in = _optional_jwt_duration(data, "expires_in", 3600)
+            not_before = _optional_jwt_duration(data, "not_before", None)
+            jti_raw = data.get("jti", False)
+            if not isinstance(jti_raw, (bool, str)):
+                raise ValidationError("Field 'jti' must be a boolean or string")
+            if isinstance(jti_raw, str) and ("\x00" in jti_raw or len(jti_raw) > 128):
+                raise ValidationError("Field 'jti' is invalid")
+
+            sk = _resolve_jwt_key(key_text, kid=kid, context=context)
+            enc_sk = (
+                _resolve_jwt_key(enc_key_text, kid=kid, context=context)
+                if enc_key_text
+                else None
+            )
+            token = jwt_encode(
+                claims,
+                sk,
+                mode=mode,
+                encryption_key=enc_sk,
+                expires_in=expires_in,
+                not_before=not_before,
+                issuer=issuer,
+                audience=audience,
+                subject=subject,
+                jti=jti_raw,
+                headers=headers,
+                alg=alg,
+                encoding=encoding,
+            )
+            return jsonify({
+                "token": token,
+                "mode": mode,
+                "encoding": encoding,
+                "alg": alg if mode != "encrypt" else "SAEAD",
+                "kid": sk.kid,
+                "fingerprint": sk.fingerprint,
+            })
+        except (ValidationError, JWTError, ValueError, TypeError) as exc:
+            body = {"error": str(exc)}
+            if isinstance(exc, JWTError):
+                body["error_type"] = type(exc).__name__
+            return jsonify(body), 400
+
+    @app.post("/api/jwt/decode")
+    def api_jwt_decode():
+        try:
+            data = require_json()
+            token = require_str(data, "token", max_len=JWT_MAX_TOKEN_SIZE)
+            key_text = require_str(data, "key", required=False, allow_empty=True, max_len=256)
+            keys_list = data.get("keys")
+            context = require_str(data, "context", required=False, allow_empty=False, max_len=256)
+            enc_key_text = require_str(
+                data, "encryption_key", required=False, allow_empty=True, max_len=256
+            )
+
+            if keys_list is not None:
+                if not isinstance(keys_list, list) or not keys_list or len(keys_list) > 10:
+                    raise ValidationError("Field 'keys' must be a non-empty list of <= 10 keys")
+                ring = KeyRing()
+                for item in keys_list:
+                    if isinstance(item, str):
+                        item_key, item_kid = item, None
+                    elif isinstance(item, dict):
+                        item_key = item.get("key")
+                        item_kid_raw = item.get("kid")
+                        if item_kid_raw is not None and (not isinstance(item_kid_raw, str) or len(item_kid_raw) > 64 or "\x00" in item_kid_raw):
+                            raise ValidationError("Each entry 'kid' in 'keys' must be a string <= 64 chars")
+                        item_kid = item_kid_raw.strip() if isinstance(item_kid_raw, str) and item_kid_raw.strip() else None
+                    else:
+                        raise ValidationError("Each entry in 'keys' must be a Sinhala key string or {key, kid} object")
+                    if not isinstance(item_key, str) or "\x00" in item_key or len(item_key) > 256:
+                        raise ValidationError("Each entry in 'keys' must contain a valid Sinhala key string")
+                    ring.add(_resolve_jwt_key(item_key, kid=item_kid, context=context))
+                verifier = ring
+            elif key_text:
+                verifier = _resolve_jwt_key(key_text, context=context)
+            else:
+                raise ValidationError("Provide 'key' or 'keys'")
+
+            enc_sk = _resolve_jwt_key(enc_key_text, context=context) if enc_key_text else None
+            accept = _optional_str_list(data, "accept", max_items=3) or ("signed", "encrypted", "nested")
+            algorithms = _optional_str_list(data, "algorithms", max_items=4) or tuple(JWT_MAC_ALGS)
+            issuer = _optional_str_list(data, "issuer")
+            audience = _optional_str_list(data, "audience")
+            subject = require_str(data, "subject", required=False, allow_empty=False, max_len=256)
+            required = _optional_str_list(data, "required", max_items=20) or ()
+            require_exp = optional_bool(data, "require_exp", True)
+            leeway = _optional_jwt_duration(data, "leeway", 0)
+            max_age = _optional_jwt_duration(data, "max_age", None)
+
+            tok = jwt_decode_complete(
+                token.strip(),
+                verifier,
+                encryption_key=enc_sk,
+                accept=accept,
+                algorithms=algorithms,
+                issuer=issuer,
+                audience=audience,
+                subject=subject,
+                required=required,
+                require_exp=require_exp,
+                leeway=leeway,
+                max_age=max_age,
+            )
+            return jsonify({
+                "valid": True,
+                "kind": tok.kind,
+                "header": tok.header,
+                "claims": tok.claims,
+                "inner_header": tok.inner_header,
+                "key_id": tok.key_id,
+            })
+        except (ValidationError, JWTError, ValueError, TypeError) as exc:
+            body = {"error": str(exc)}
+            if isinstance(exc, JWTError):
+                body["error_type"] = type(exc).__name__
+            return jsonify(body), 400
+
+    @app.post("/api/jwt/inspect")
+    def api_jwt_inspect():
+        try:
+            data = require_json()
+            token = require_str(data, "token", max_len=JWT_MAX_TOKEN_SIZE).strip()
+            kind = jwt_token_type(token)
+            info = jwt_inspect_unverified(token)
+            return jsonify({
+                "kind": kind,
+                "encoding": info["encoding"],
+                "header": info["header"],
+                "claims": info.get("claims"),
+                "verified": False,
+            })
+        except (ValidationError, JWTError, ValueError) as exc:
+            body = {"error": str(exc)}
+            if isinstance(exc, JWTError):
+                body["error_type"] = type(exc).__name__
+            return jsonify(body), 400
+
+    @app.post("/api/jwt/recode")
+    def api_jwt_recode():
+        try:
+            data = require_json()
+            token = require_str(data, "token", max_len=JWT_MAX_TOKEN_SIZE).strip()
+            encoding = require_str(data, "encoding", max_len=16)
+            recoded = jwt_recode(token, encoding)
+            return jsonify({"token": recoded, "encoding": encoding})
+        except (ValidationError, JWTError, ValueError) as exc:
+            body = {"error": str(exc)}
+            if isinstance(exc, JWTError):
+                body["error_type"] = type(exc).__name__
+            return jsonify(body), 400
 
     return app
 

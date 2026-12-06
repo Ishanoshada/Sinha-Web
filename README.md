@@ -1,6 +1,6 @@
 # Sinha Web
 
-A web-hardened Flask web application and REST API for **Sinha (`v1.1.0`)** - a zero-dependency cryptographic and encoding toolkit built around a 512-bit wide-trail SPN (`SinhaPerm`), sponge XOF, and RSA-OAEP / RSA-PSS (`sinha.rsa`), encoding keys, ciphertexts, hashes, signatures, and MAC tags in a **64-letter Sinhala alphabet**.
+A web-hardened Flask web application and REST API for **Sinha (`v1.2.0`)** - a zero-dependency cryptographic and encoding toolkit built around a 512-bit wide-trail SPN (`SinhaPerm`), sponge XOF, RSA-OAEP / RSA-PSS (`sinha.rsa`), and Sinhala-JWT (`sinha.jwt`), encoding keys, ciphertexts, hashes, signatures, MAC tags, and JWTs in a **64-letter Sinhala alphabet**.
 
 - **Live Web App & API:** [https://sinha.ishanoshada.com/](https://sinha.ishanoshada.com/)
 - **Core Package Repository:** [github.com/ishanoshada/Sinha](https://github.com/ishanoshada/Sinha)
@@ -25,32 +25,35 @@ A web-hardened Flask web application and REST API for **Sinha (`v1.1.0`)** - a z
 
 ## Web UI Tabs & Capabilities
 
-The single-page interface (`templates/index.html` + `static/app.js` + `static/style.css`) exposes nine tabs:
+The single-page interface (`templates/index.html` + `static/app.js` + `static/style.css`) exposes nine tabs plus the API Docs modal:
 
 1. **Encrypt / Decrypt**
    - Supports **Key** (256-bit 44-letter Sinhala key), **Password** (memory-hard ROMix KDF), and **Dual (Password + Key)** modes.
    - Displays 128-bit AEAD tag authentication and Padme length-bucketed Sinhala ciphertext, with one-click key/passphrase generation and "Send to Decrypt".
-2. **RSA Public-Key (`v1.1.0`)**
+2. **RSA Public-Key**
    - Generates Sinhala-letter RSA keypairs (`SPUB1` / `SPRV1`), optionally sealed (`SKS1`) via `scrypt` (N=2^17 default) or `sinha` ROMix, plus 16-letter public-key fingerprints (`key_fingerprint`).
    - Hybrid **RSA-OAEP + Sinha AEAD (`SINHA-PK1`)** encryption/decryption (`encrypt_pk`, `decrypt_pk`) and **RSA-PSS** digital signatures (`sign`, `verify`).
-3. **File Vault**
+3. **JWT (Sinhala-JWT)**
+   - Mint signed (`SJWT`), AEAD-encrypted (`SJWE`), or nested tokens with `SMAC144`/`SMAC240`, `sinhala` or HTTP-safe `b64` encoding, `kid`, context-derived subkeys (`SinhaKey.derive`), and standard claims (`exp`, `iss`, `sub`, `aud`, `jti`).
+   - Verify/decode tokens (with single key or `KeyRing`), inspect unverified headers/claims, and recode `sinhala` <-> `b64` without any key.
+4. **File Vault**
    - In-memory file encryption (`<filename>.sinha.txt` download) and authenticated decryption (verifies 128-bit AEAD tag and restores raw bytes).
    - Dedicated **Generate Key** buttons on both Encrypt File and Decrypt File cards.
-3. **Keys & Password**
+5. **Keys & Password**
    - Generate 256-bit Sinhala keys (`generate_key`), pronounceable passphrases (`generate_passphrase`), and analyze heuristic password entropy and offline/online crack times (`estimate_entropy`, `crack_time`).
-4. **Hash & MAC**
+6. **Hash & MAC**
    - Compute NFC-normalized sponge hashes (`sinha_hash`, 43 Sinhala letters / 258 bits) and 8-letter fingerprints (`fingerprint`) for text or uploaded files.
    - **Send to Verify Hash** button + constant-time **Verify Hash (Text + Hash)** form (`/api/hash-verify`, supporting grouped or ungrouped hashes).
    - Compute and verify 22-letter (132-bit) keyed MACs (`sinha_mac`, `mac_verify`).
-5. **Roll & GF(2^6) Check**
+7. **Roll & GF(2^6) Check**
    - 61-bit universal polynomial rolling hash (`SinhaRoll.hash`), Fibonacci bucket mapping (`SinhaRoll.bucket`), and Rabin-Karp substring search (`SinhaRoll.find_all`).
    - `GF(2^6)` single-symbol error-correcting / double-error-detecting Sinhala letter codes (`with_check`, `verify_check`, `correct_check`).
-6. **Docs: Encrypt & Decrypt**
-   - Mathematical formulas, Padme bucketing rules, duplex sponge AEAD wrap, wire format (`salt || nonce || C || T`), and module mapping (`sinha.cipher`, `sinha.kdf`).
-7. **Docs: Hash & Math**
-   - Finite-field arithmetic (`GF(2^8)` `0x11D`, `GF(2^6)` `0x43`), S-box & Cauchy MDS matrix, `SinhaPerm` 12-round SPN, sponge domain table (`4..10`), `SinhaHash`, `SinhaRoll`, and `SinhaCheck`.
-8. **API Docs**
-   - Interactive-ready reference for calling `https://sinha.ishanoshada.com/` with `curl`, Python `requests`, and `multipart/form-data`.
+8. **Docs: Encrypt & Decrypt**
+   - Mathematical formulas, Padme bucketing rules, duplex sponge AEAD wrap, wire format (`salt || nonce || C || T`), and module mapping (`sinha.cipher`, `sinha.kdf`, `sinha.rsa`, `sinha.jwt`).
+9. **Docs: Hash & Math**
+   - Finite-field arithmetic (`GF(2^8)` `0x11D`, `GF(2^6)` `0x43`), S-box & Cauchy MDS matrix, `SinhaPerm` 12-round SPN, sponge domain table (`4..20`), `SinhaHash`, `SinhaRoll`, and `SinhaCheck`.
+- **API Docs (modal above footer)**
+  - Interactive-ready reference for calling `https://sinha.ishanoshada.com/` with `curl`, Python `requests`, and `multipart/form-data`.
 
 ---
 
@@ -227,7 +230,7 @@ curl -b cookies.txt -X POST https://sinha.ishanoshada.com/api/encrypt-file \
 #### Metadata & Discovery
 | Method & Path | Purpose | Response |
 | :--- | :--- | :--- |
-| `GET /health` | Service health check | `{"status":"ok","package":"sinha","version":"1.0.0"}` |
+| `GET /health` | Service health check | `{"status":"ok","package":"sinha","version":"..."}` |
 | `GET /api/info` | Package constants, 64-letter `ALPHABET`, server limits | JSON metadata object |
 | `GET /api/docs` | Machine-readable endpoint catalog | `{"base_url":...,"csrf":...,"endpoints":[...]}` |
 | `GET /api/csrf-token` | Issue per-session CSRF token | `{"csrf_token":"..."}` |
@@ -271,7 +274,7 @@ curl -b cookies.txt -X POST https://sinha.ishanoshada.com/api/encrypt-file \
 | `POST /api/kdf/derive` | `derive_key` | `{"password","salt","logn":10,"passes":1}` | `{"key_hex","key_letters","logn","passes"}` |
 | `POST /api/xof` | `xof` | `{"data","outlen":32,"domain":8}` | `{"hex","letters","outlen","domain"}` |
 
-#### RSA Public-Key (`sinha.rsa`, `v1.1.0`)
+#### RSA Public-Key (`sinha.rsa`)
 | Method & Path | `sinha` Function | Request JSON | Response JSON |
 | :--- | :--- | :--- | :--- |
 | `POST /api/rsa/keygen` | `generate_keypair`, `export_public`, `export_private` | `{"bits":2048,"password":null,"group":8,"kdf":"auto","scrypt_logn":17,"unsafe_small":false,"allow_weak":false}` | `{"public_key","private_key","fingerprint","bits","sealed","kdf"}` |
@@ -280,6 +283,16 @@ curl -b cookies.txt -X POST https://sinha.ishanoshada.com/api/encrypt-file \
 | `POST /api/rsa/decrypt` | `decrypt_pk` | `{"private_key","ciphertext","password":null,"kdf":"auto"}` | `{"plaintext"}` |
 | `POST /api/rsa/sign` | `sign` | `{"private_key","message","password":null,"group":8,"kdf":"auto"}` | `{"signature","bits"}` |
 | `POST /api/rsa/verify` | `verify` | `{"public_key","message","signature"}` | `{"valid","bits"}` |
+
+#### Sinhala-JWT (`sinha.jwt`)
+| Method & Path | `sinha.jwt` Function | Request JSON | Response JSON |
+| :--- | :--- | :--- | :--- |
+| `POST /api/jwt/keygen` | `SinhaKey.generate` | `{"kid":null,"group":11}` | `{"key","kid","fingerprint","key_id"}` |
+| `POST /api/jwt/derive` | `SinhaKey.derive` | `{"key","context","kid":null,"group":11}` | `{"key","kid","fingerprint","key_id"}` |
+| `POST /api/jwt/encode` | `jwt.encode` | `{"claims":{...},"key","mode":"sign\|encrypt\|nested","encoding":"sinhala\|b64","alg":"SMAC144","expires_in":"15m","issuer":null,"audience":null,"subject":null,"jti":true}` | `{"token","mode","encoding","alg","kid","fingerprint"}` |
+| `POST /api/jwt/decode` | `jwt.decode_complete` | `{"token","key","keys":null,"encryption_key":null,"context":null,"issuer":null,"audience":null,"subject":null,"require_exp":true,"leeway":0}` | `{"valid","kind","header","claims","inner_header","key_id"}` |
+| `POST /api/jwt/inspect` | `jwt.inspect_unverified` | `{"token"}` | `{"kind","encoding","header","claims","verified":false}` |
+| `POST /api/jwt/recode` | `jwt.recode` | `{"token","encoding":"b64\|sinhala"}` | `{"token","encoding"}` |
 
 ### 3. Error Codes
 - `400 Bad Request`: Validation error, weak password, KDF cost out of range, tamper/auth tag failure, or wrong key/password.

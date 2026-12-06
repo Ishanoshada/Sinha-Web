@@ -21,7 +21,7 @@
         <span class="brand-badge" lang="si" aria-hidden="true">සිංහ</span>
         <div>
           <h1>Sinha Web</h1>
-          <p class="subtitle">v{{ sinha_version }} · 512-bit SPN · Sponge AEAD · RSA-OAEP / PSS · 64-Letter Sinhala Encoding</p>
+          <p class="subtitle">v{{ sinha_version }} · 512-bit SPN · Sponge AEAD · RSA-OAEP / PSS · Sinhala-JWT · 64-Letter Sinhala</p>
         </div>
       </div>
       <div class="row-gap">
@@ -42,6 +42,7 @@
     <nav class="tabs" role="tablist" aria-label="Sinha Toolkit Sections">
       <button class="tab active" data-tab="cipher" role="tab" aria-selected="true">Encrypt / Decrypt</button>
       <button class="tab" data-tab="rsa" role="tab" aria-selected="false">RSA Public-Key</button>
+      <button class="tab" data-tab="jwt" role="tab" aria-selected="false">JWT</button>
       <button class="tab" data-tab="files" role="tab" aria-selected="false">File Vault</button>
       <button class="tab" data-tab="keys" role="tab" aria-selected="false">Keys &amp; Password</button>
       <button class="tab" data-tab="hash" role="tab" aria-selected="false">Hash &amp; MAC</button>
@@ -381,6 +382,120 @@
       </div>
     </section>
 
+    <!-- Tab: Sinhala-JWT -->
+    <section id="tab-jwt" class="panel">
+      <div class="grid-2">
+        <div class="card stack">
+          <div class="row-between">
+            <h2>Mint / Encode Sinhala-JWT</h2>
+            <span class="module-pill">sinha.jwt</span>
+          </div>
+          <form id="jwt-encode-form" method="post" autocomplete="off" class="stack">
+            <div class="row-between">
+              <label for="jwt-enc-key">44-Letter Signing / Master Key</label>
+              <button type="button" id="btn-jwt-genkey" class="btn-ghost">Generate Key</button>
+            </div>
+            <input id="jwt-enc-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste 44-letter Sinhala key...">
+            <div class="grid-3">
+              <label>Mode
+                <select id="jwt-enc-mode">
+                  <option value="sign" selected>sign (SJWT, readable)</option>
+                  <option value="encrypt">encrypt (SJWE, opaque)</option>
+                  <option value="nested">nested (sign + encrypt)</option>
+                </select>
+              </label>
+              <label>Wire Encoding
+                <select id="jwt-enc-encoding">
+                  <option value="sinhala" selected>sinhala (6-bit)</option>
+                  <option value="b64">b64 (HTTP Bearer safe)</option>
+                </select>
+              </label>
+              <label>MAC Alg
+                <select id="jwt-enc-alg">
+                  <option value="SMAC144" selected>SMAC144 (24 letters)</option>
+                  <option value="SMAC240">SMAC240 (40 letters)</option>
+                </select>
+              </label>
+            </div>
+            <div class="grid-3">
+              <label>Expires In
+                <input id="jwt-enc-exp" type="text" value="15m" placeholder="15m, 1h, 3600">
+              </label>
+              <label>Key ID (kid)
+                <input id="jwt-enc-kid" type="text" spellcheck="false" autocapitalize="off" placeholder="optional">
+              </label>
+              <label>Context Derive
+                <input id="jwt-enc-ctx" type="text" spellcheck="false" autocapitalize="off" placeholder="optional e.g. api">
+              </label>
+            </div>
+            <div class="grid-3">
+              <label>Issuer (iss)
+                <input id="jwt-enc-iss" type="text" placeholder="optional">
+              </label>
+              <label>Subject (sub)
+                <input id="jwt-enc-sub" type="text" placeholder="optional e.g. user-42">
+              </label>
+              <label>Audience (aud)
+                <input id="jwt-enc-aud" type="text" placeholder="optional">
+              </label>
+            </div>
+            <label>Claims (JSON Object)
+              <textarea id="jwt-enc-claims" rows="3" spellcheck="false">{"role":"admin"}</textarea>
+            </label>
+            <label class="checkbox-label">
+              <input id="jwt-enc-jti" type="checkbox" checked>
+              Include unique <code>jti</code> token ID
+            </label>
+            <button type="submit" class="btn-primary">Encode Token</button>
+          </form>
+          <div class="output-box stack">
+            <div class="row-between">
+              <span class="label-sm">Sinhala-JWT Token</span>
+              <div class="row-gap">
+                <button type="button" id="btn-jwt-send-dec" class="btn-ghost">Send to Verify &rarr;</button>
+                <button type="button" class="btn-ghost copy-btn" data-target="jwt-enc-out">Copy</button>
+              </div>
+            </div>
+            <textarea id="jwt-enc-out" rows="4" readonly spellcheck="false" placeholder="Encoded SJWT / SJWE token will appear here..."></textarea>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <h2>Verify, Inspect &amp; Recode Token</h2>
+          <form id="jwt-decode-form" method="post" autocomplete="off" class="stack">
+            <label>44-Letter Verification / Decryption Key
+              <input id="jwt-dec-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste 44-letter Sinhala key...">
+            </label>
+            <div class="grid-3">
+              <label>Context Derive
+                <input id="jwt-dec-ctx" type="text" spellcheck="false" autocapitalize="off" placeholder="optional">
+              </label>
+              <label>Expected Issuer
+                <input id="jwt-dec-iss" type="text" placeholder="optional">
+              </label>
+              <label>Expected Audience
+                <input id="jwt-dec-aud" type="text" placeholder="optional">
+              </label>
+            </div>
+            <label class="checkbox-label">
+              <input id="jwt-dec-req-exp" type="checkbox" checked>
+              Require non-expired <code>exp</code> claim
+            </label>
+            <label>Token (SJWT / SJWE)
+              <textarea id="jwt-dec-token" rows="4" spellcheck="false" autocapitalize="off" placeholder="Paste Sinhala or b64 JWT token..."></textarea>
+            </label>
+            <div class="row-gap">
+              <button type="submit" class="btn-primary">Verify &amp; Decode</button>
+              <button type="button" id="btn-jwt-inspect" class="btn-secondary">Inspect Unverified</button>
+              <button type="button" id="btn-jwt-recode-b64" class="btn-secondary">Recode &rarr; b64</button>
+              <button type="button" id="btn-jwt-recode-si" class="btn-secondary">Recode &rarr; sinhala</button>
+            </div>
+          </form>
+          <pre id="jwt-dec-out" class="code-out">Verified header, claims, or unverified inspection output will appear here.</pre>
+        </div>
+      </div>
+    </section>
+
     <!-- Tab 2: File Vault -->
     <section id="tab-files" class="panel">
       <div class="grid-2">
@@ -700,6 +815,17 @@ Wire: salt(16) || nonce(16) || C(P) || T(16)  ->  4 * (48 + P) / 3 Sinhala lette
 Private-Key Sealing (SKS1, default scrypt):
   "SKS1" || log_n(1) || salt(16) || nonce(16) || AEAD(SPRV1) || tag(16)
   CRT ops use base blinding + Bellcore fault check; failures raise uniform SinhaRSAError.</pre>
+
+          <hr class="divider">
+          <div class="row-between">
+            <h3>Sinhala-JWT (SJWT / SJWE / Nested)</h3>
+            <span class="module-pill">sinha.jwt</span>
+          </div>
+          <pre class="code-out">Subkeys from 256-bit master: mac_key = xof(M, 32, 16), enc_key = xof(M, 32, 17)
+Signed    (SJWT): header . payload . mac          (SMAC144=24 / SMAC240=40 letters)
+Encrypted (SJWE): header . nonce . ciphertext . tag   (SAEAD duplex wrap + Padme)
+Nested          : SJWE(cty="SJWT", plaintext=b64_SJWT)
+Encodings       : "sinhala" (6-bit alphabet) &lt;-&gt; "b64" (HTTP Bearer safe via recode)</pre>
         </div>
       </div>
     </section>
@@ -742,7 +868,8 @@ Pad:  pad10*(M) = M || 0x80 || 0x00^k</pre>
               <tr><td><code>8</code></td><td><code>DOM_HASH</code></td><td><code>SinhaHash</code> / <code>sinha_hash</code> / <code>fingerprint</code></td></tr>
               <tr><td><code>9</code></td><td><code>DOM_MAC</code></td><td><code>sinha_mac</code> / <code>mac_verify</code></td></tr>
               <tr><td><code>10</code></td><td><code>DOM_ROLL</code></td><td><code>SinhaRoll</code> polynomial base derivation</td></tr>
-              <tr><td><code>11..15</code></td><td><code>sinha.rsa</code> (v1.1.0)</td><td>OAEP label/MGF, PSS message/H, key checksum</td></tr>
+              <tr><td><code>11..15</code></td><td><code>sinha.rsa</code></td><td>OAEP label/MGF, PSS message/H, key checksum</td></tr>
+              <tr><td><code>16..20</code></td><td><code>sinha.jwt</code></td><td>JWT MAC/AEAD subkeys, raw expand, kid, derive</td></tr>
             </tbody>
           </table>
         </div>
@@ -920,6 +1047,12 @@ print(pt)</pre>
                 <tr><td><code>POST /api/rsa/decrypt</code></td><td><code>decrypt_pk</code></td><td><code>{private_key, ciphertext, password, kdf}</code> -&gt; <code>{plaintext}</code></td></tr>
                 <tr><td><code>POST /api/rsa/sign</code></td><td><code>sign</code></td><td><code>{private_key, message, password, kdf, group}</code> -&gt; <code>{signature}</code></td></tr>
                 <tr><td><code>POST /api/rsa/verify</code></td><td><code>verify</code></td><td><code>{public_key, message, signature}</code> -&gt; <code>{valid, bits}</code></td></tr>
+                <tr><td><code>POST /api/jwt/keygen</code></td><td><code>SinhaKey.generate</code></td><td><code>{kid, group}</code> -&gt; <code>{key, kid, fingerprint, key_id}</code></td></tr>
+                <tr><td><code>POST /api/jwt/derive</code></td><td><code>SinhaKey.derive</code></td><td><code>{key, context, kid, group}</code> -&gt; <code>{key, fingerprint}</code></td></tr>
+                <tr><td><code>POST /api/jwt/encode</code></td><td><code>jwt.encode</code></td><td><code>{claims, key, mode, encoding, alg, expires_in, iss, sub, aud, jti}</code></td></tr>
+                <tr><td><code>POST /api/jwt/decode</code></td><td><code>jwt.decode_complete</code></td><td><code>{token, key, keys, encryption_key, iss, aud, sub, require_exp}</code></td></tr>
+                <tr><td><code>POST /api/jwt/inspect</code></td><td><code>jwt.inspect_unverified</code></td><td><code>{token}</code> -&gt; <code>{kind, encoding, header, claims, verified}</code></td></tr>
+                <tr><td><code>POST /api/jwt/recode</code></td><td><code>jwt.recode</code></td><td><code>{token, encoding}</code> -&gt; <code>{token, encoding}</code></td></tr>
               </tbody>
             </table>
           </div>
