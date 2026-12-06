@@ -12,11 +12,15 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 try:
     import sinha
+    import sinha.rsa  # noqa: F401
 except ImportError:
+    for _mod in [m for m in sys.modules if m == "sinha" or m.startswith("sinha.")]:
+        del sys.modules[_mod]
     _sibling_repo = Path(__file__).resolve().parent.parent / "sinha"
     if _sibling_repo.is_dir():
         sys.path.insert(0, str(_sibling_repo))
     import sinha
+    import sinha.rsa  # noqa: F401
 
 from sinha import (
     ALPHABET,
