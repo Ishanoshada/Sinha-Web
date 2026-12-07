@@ -338,3 +338,7 @@ identical tokens in the browser.
 ## Open Cryptanalysis Challenge
 
 Think you can crack `SinhaPerm`, forge a 128-bit AEAD / MAC tag, or collide `sinha_hash` faster than brute force? Try the attack walkthrough in `../sinha/crack-try/crack_attempt_demo.py` and email any working PoC or cryptanalytic write-up to **[ishan.kodithuwakku.official@gmail.com](mailto:ishan.kodithuwakku.official@gmail.com)**.
+
+
+![Views](https://dynamic-repo-badges.vercel.app/svg/count/7/Repository%20Views/sinha)
+
