@@ -314,6 +314,27 @@ Covers security headers, CSP, sandboxed file-download CSP, HSTS, CSRF enforcemen
 
 ---
 
+
+## Companion projects
+
+`sinha` ships in three languages against the same wire format. Pick whichever
+fits your stack; they interoperate.
+
+| Project | CLI install | Library install | Source |
+|---|---|---|---|
+| **Rust** (this crate) | `cargo install sinha` | `cargo add sinha` | <https://github.com/Ishanoshada/Sinha-Rust> |
+| **Python** | `pip install Sinha` | `pip install Sinha` | <https://github.com/Ishanoshada/Sinha> |
+| **Web** | — | — | <https://github.com/Ishanoshada/Sinha-Web> |
+
+- **Rust on crates.io:** <https://crates.io/crates/sinha>
+- **Python on PyPI:** <https://pypi.org/project/Sinha/>
+
+Interop is the whole point of the KATs: a token minted by the Python package
+verifies with this Rust crate, and vice versa (modulo the [known
+differences](#known-differences-from-the-python-package)). The web build
+targets the same wire format via WebAssembly, so it consumes and produces
+identical tokens in the browser.
+
 ## Open Cryptanalysis Challenge
 
 Think you can crack `SinhaPerm`, forge a 128-bit AEAD / MAC tag, or collide `sinha_hash` faster than brute force? Try the attack walkthrough in `../sinha/crack-try/crack_attempt_demo.py` and email any working PoC or cryptanalytic write-up to **[ishan.kodithuwakku.official@gmail.com](mailto:ishan.kodithuwakku.official@gmail.com)**.
