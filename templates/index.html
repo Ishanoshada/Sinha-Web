@@ -6,14 +6,77 @@
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#1B1D22">
-  <meta name="description" content="Sinha Web - a Sinhala-script cryptographic toolkit for authenticated encryption, hashing, MACs and keyed checksums, with keys, ciphertext and hashes rendered as 64-letter Sinhala text.">
+
+  <!-- Primary SEO -->
+  <title>Sinha Web - Sinhala Cryptographic Toolkit | 64-Letter Sinhala Encryption</title>
+  <meta name="description" content="Sinha Web is a Sinhala-script cryptographic toolkit for authenticated encryption, hashing, MACs and keyed checksums. Keys, ciphertext and hashes are rendered as 64-letter Sinhala text.">
+  <meta name="keywords" content="Sinha Web, Sinhala cryptography, Sinhala encryption, Sinhala cipher, 64-letter Sinhala, Sinhala script crypto, SPN cipher, 512-bit SPN, sponge AEAD, authenticated encryption, RSA-OAEP, RSA-PSS, Sinhala JWT, Sinhala hashing, Sinhala MAC, keyed checksum, cryptographic toolkit, Flask cryptography, CSRF, CSP, web security">
+  <meta name="author" content="Ishanoshada">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="googlebot" content="index, follow">
+  <meta name="application-name" content="Sinha Web">
+  <meta name="generator" content="Sinha Web">
+
+  <!-- Canonical -->
+  <link rel="canonical" href="https://sinha-web.vercel.app/">
+
+  <!-- Google Search Console verification -->
+  <meta name="google-site-verification" content="qkdfGKATv7ojMfaNd-kQRty71IqNjMSrXM2HO-FPdB8" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sinha Web">
+  <meta property="og:title" content="Sinha Web - Sinhala Cryptographic Toolkit">
+  <meta property="og:description" content="Authenticated encryption, hashing, MACs and keyed checksums with keys, ciphertext and hashes rendered as 64-letter Sinhala text.">
+  <meta property="og:url" content="https://sinha-web.vercel.app/">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="si_LK">
+  <meta property="og:image" content="https://sinha-web.vercel.app/static/og-image.png">
+  <meta property="og:image:alt" content="Sinha Web - Sinhala Cryptographic Toolkit">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Sinha Web - Sinhala Cryptographic Toolkit">
+  <meta name="twitter:description" content="Sinhala-script cryptographic toolkit: 512-bit SPN, Sponge AEAD, RSA-OAEP/PSS, Sinhala-JWT and 64-letter Sinhala output.">
+  <meta name="twitter:image" content="https://sinha-web.vercel.app/static/og-image.png">
+  <meta name="twitter:creator" content="@ishanoshada">
+
+  <!-- CSRF -->
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <title>Sinha Web - Sinhala Cryptographic Toolkit</title>
+
+  <!-- Icons & fonts -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%81%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+  <!-- Structured data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Sinha Web",
+    "alternateName": "Sinha Web - Sinhala Cryptographic Toolkit",
+    "url": "https://sinha-web.vercel.app/",
+    "description": "A Sinhala-script cryptographic toolkit for authenticated encryption, hashing, MACs and keyed checksums, with keys, ciphertext and hashes rendered as 64-letter Sinhala text.",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "inLanguage": ["en", "si"],
+    "author": { "@type": "Person", "name": "Ishanoshada" },
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "512-bit SPN block cipher",
+      "Sponge AEAD authenticated encryption",
+      "RSA-OAEP and RSA-PSS",
+      "Sinhala-JWT",
+      "64-letter Sinhala key, ciphertext and hash encoding",
+      "Hashing, MACs and keyed checksums"
+    ]
+  }
+  </script>
 </head>
+  
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
