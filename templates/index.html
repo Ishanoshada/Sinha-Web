@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#1B1D22">
@@ -89,19 +89,11 @@
       </div>
       <div class="row-gap">
         <button type="button" id="btn-wipe-secrets" class="btn-secondary" title="Clear all keys, passwords, and outputs from this page">Wipe Secrets</button>
-        <div class="security-pill" title="CSRF, CSP, Origin Check, Rate Limit, Strict Cookies, No-Store enabled">
-          Web Security Active
-        </div>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <div class="notice-banner" role="note">
-      <strong>Security Notice:</strong> Stateless processing: keys, passwords, and plaintexts are never logged or stored on the server.
-      For real secrets, prefer <strong>Key Mode</strong> (256-bit) or <strong>Dual Mode</strong>; browser Password Mode defaults to reduced KDF cost (<code>logn &le; {{ max_logn }}</code>) to keep HTTP requests responsive.
-    </div>
-
     <nav class="tabs" role="tablist" aria-label="Sinha Toolkit Sections">
       <button class="tab active" data-tab="cipher" role="tab" aria-selected="true">Encrypt / Decrypt</button>
       <button class="tab" data-tab="rsa" role="tab" aria-selected="false">RSA Public-Key</button>
@@ -995,21 +987,23 @@ ROUNDS = 12 (64-byte state as 8 x 64-bit columns &lt;8Q):
           <pre class="code-out">b = 512 bits (64 B), rate r = 128 bits (RATE = 16 B), capacity c = 384 bits (48 B)
 Init: S[48:56] = b"SINHA-v2", S[56] = domain, S[57] = 16; S = perm(S)
 Pad:  pad10*(M) = M || 0x80 || 0x00^k</pre>
-          <table class="doc-table">
-            <thead>
-              <tr><th>Domain</th><th>Symbol / Site</th><th>Purpose</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><code>4</code></td><td><code>generate_key</code>, <code>_parse_key</code></td><td>1-byte checksum for 32-byte keys</td></tr>
-              <tr><td><code>5</code>, <code>6</code></td><td><code>derive_key</code></td><td>ROMix seed (5) and 256-bit key extraction (6)</td></tr>
-              <tr><td><code>7</code></td><td><code>_secret</code></td><td>Dual-mode key combiner</td></tr>
-              <tr><td><code>8</code></td><td><code>DOM_HASH</code></td><td><code>SinhaHash</code> / <code>sinha_hash</code> / <code>fingerprint</code></td></tr>
-              <tr><td><code>9</code></td><td><code>DOM_MAC</code></td><td><code>sinha_mac</code> / <code>mac_verify</code></td></tr>
-              <tr><td><code>10</code></td><td><code>DOM_ROLL</code></td><td><code>SinhaRoll</code> polynomial base derivation</td></tr>
-              <tr><td><code>11..15</code></td><td><code>sinha.rsa</code></td><td>OAEP label/MGF, PSS message/H, key checksum</td></tr>
-              <tr><td><code>16..20</code></td><td><code>sinha.jwt</code></td><td>JWT MAC/AEAD subkeys, raw expand, kid, derive</td></tr>
-            </tbody>
-          </table>
+          <div class="table-scroll" role="region" aria-label="Sponge domain separation table" tabindex="0">
+            <table class="doc-table">
+              <thead>
+                <tr><th>Domain</th><th>Symbol / Site</th><th>Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>4</code></td><td><code>generate_key</code>, <code>_parse_key</code></td><td>1-byte checksum for 32-byte keys</td></tr>
+                <tr><td><code>5</code>, <code>6</code></td><td><code>derive_key</code></td><td>ROMix seed (5) and 256-bit key extraction (6)</td></tr>
+                <tr><td><code>7</code></td><td><code>_secret</code></td><td>Dual-mode key combiner</td></tr>
+                <tr><td><code>8</code></td><td><code>DOM_HASH</code></td><td><code>SinhaHash</code> / <code>sinha_hash</code> / <code>fingerprint</code></td></tr>
+                <tr><td><code>9</code></td><td><code>DOM_MAC</code></td><td><code>sinha_mac</code> / <code>mac_verify</code></td></tr>
+                <tr><td><code>10</code></td><td><code>DOM_ROLL</code></td><td><code>SinhaRoll</code> polynomial base derivation</td></tr>
+                <tr><td><code>11..15</code></td><td><code>sinha.rsa</code></td><td>OAEP label/MGF, PSS message/H, key checksum</td></tr>
+                <tr><td><code>16..20</code></td><td><code>sinha.jwt</code></td><td>JWT MAC/AEAD subkeys, raw expand, kid, derive</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="card stack">
@@ -1147,52 +1141,54 @@ print(pt)</pre>
               <h3>All API Endpoints</h3>
               <span class="module-pill">GET {{ base_url }}/api/docs</span>
             </div>
-            <table class="doc-table">
-              <thead>
-                <tr><th>Endpoint</th><th>Function</th><th>Inputs / Notes</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><code>GET /health</code></td><td>Health</td><td>Service status &amp; version</td></tr>
-                <tr><td><code>GET /api/info</code></td><td>Metadata</td><td>Alphabet, constants, server limits</td></tr>
-                <tr><td><code>GET /api/docs</code></td><td>Catalog</td><td>Machine-readable JSON endpoint list</td></tr>
-                <tr><td><code>GET /api/csrf-token</code></td><td>CSRF</td><td>Sets session cookie, returns <code>csrf_token</code></td></tr>
-                <tr><td><code>POST /api/keygen</code></td><td><code>generate_key</code></td><td><code>{group}</code> -&gt; <code>{key, bits, letters}</code></td></tr>
-                <tr><td><code>POST /api/passphrase</code></td><td><code>generate_passphrase</code></td><td><code>{bits, per_word}</code> -&gt; <code>{passphrase, estimated_bits}</code></td></tr>
-                <tr><td><code>POST /api/password/check</code></td><td><code>estimate_entropy</code></td><td><code>{password}</code> -&gt; entropy &amp; crack times</td></tr>
-                <tr><td><code>POST /api/password/crack-time</code></td><td><code>crack_time</code></td><td><code>{bits, guesses_per_sec}</code> -&gt; formatted duration</td></tr>
-                <tr><td><code>POST /api/encrypt</code></td><td><code>encrypt</code></td><td><code>{mode, plaintext, key, password, group, logn, passes, unsafe_low_cost, allow_weak}</code></td></tr>
-                <tr><td><code>POST /api/decrypt</code></td><td><code>decrypt</code></td><td><code>{mode, ciphertext, key, password, logn, passes, unsafe_low_cost}</code></td></tr>
-                <tr><td><code>POST /api/encrypt-file</code></td><td><code>encrypt (bytes)</code></td><td>Multipart <code>file</code> + mode/key/password -&gt; <code>.sinha.txt</code></td></tr>
-                <tr><td><code>POST /api/decrypt-file</code></td><td><code>decrypt (bytes)</code></td><td>Multipart <code>file</code> + mode/key/password -&gt; raw bytes</td></tr>
-                <tr><td><code>POST /api/hash</code></td><td><code>sinha_hash</code></td><td><code>{text, letters, group, normalize}</code></td></tr>
-                <tr><td><code>POST /api/hash-verify</code></td><td>Hash Verify</td><td><code>{text, hash, letters, group, normalize}</code> -&gt; <code>{valid}</code></td></tr>
-                <tr><td><code>POST /api/hash-file</code></td><td><code>sinha_hash (bytes)</code></td><td>Multipart <code>file</code> + <code>letters</code>, <code>group</code></td></tr>
-                <tr><td><code>POST /api/fingerprint</code></td><td><code>fingerprint</code></td><td><code>{text, letters}</code> -&gt; short comparable tag</td></tr>
-                <tr><td><code>POST /api/mac</code></td><td><code>sinha_mac</code></td><td><code>{key, text, letters}</code> -&gt; <code>{mac}</code></td></tr>
-                <tr><td><code>POST /api/mac-verify</code></td><td><code>mac_verify</code></td><td><code>{key, text, tag, letters}</code> -&gt; <code>{valid}</code></td></tr>
-                <tr><td><code>POST /api/roll/hash</code></td><td><code>SinhaRoll.hash</code></td><td><code>{seed, text, buckets}</code> -&gt; <code>{hash, bucket}</code></td></tr>
-                <tr><td><code>POST /api/roll/bucket</code></td><td><code>SinhaRoll.bucket</code></td><td><code>{seed, text, buckets}</code> -&gt; <code>{bucket}</code></td></tr>
-                <tr><td><code>POST /api/roll/find</code></td><td><code>SinhaRoll.find_all</code></td><td><code>{seed, text, pattern}</code> -&gt; <code>{positions, count}</code></td></tr>
-                <tr><td><code>POST /api/check/letters</code></td><td><code>check_letters</code></td><td><code>{text}</code> -&gt; 2-letter GF(2⁶) suffix</td></tr>
-                <tr><td><code>POST /api/check/encode</code></td><td><code>with_check</code></td><td><code>{text}</code> -&gt; <code>{encoded, check}</code></td></tr>
-                <tr><td><code>POST /api/check/verify</code></td><td><code>verify_check</code></td><td><code>{text}</code> -&gt; <code>{valid}</code></td></tr>
-                <tr><td><code>POST /api/check/correct</code></td><td><code>correct_check</code></td><td><code>{text}</code> -&gt; <code>{corrected, status}</code></td></tr>
-                <tr><td><code>POST /api/kdf/derive</code></td><td><code>derive_key</code></td><td><code>{password, salt, logn, passes}</code> -&gt; <code>{key_hex, key_letters}</code></td></tr>
-                <tr><td><code>POST /api/xof</code></td><td><code>xof</code></td><td><code>{data, outlen, domain}</code> -&gt; <code>{hex, letters}</code></td></tr>
-                <tr><td><code>POST /api/rsa/keygen</code></td><td><code>generate_keypair</code></td><td><code>{bits, password, kdf, scrypt_logn, unsafe_small}</code></td></tr>
-                <tr><td><code>POST /api/rsa/fingerprint</code></td><td><code>key_fingerprint</code></td><td><code>{public_key, letters, group}</code> -&gt; <code>{fingerprint, bits}</code></td></tr>
-                <tr><td><code>POST /api/rsa/encrypt</code></td><td><code>encrypt_pk</code></td><td><code>{public_key, plaintext, group}</code> -&gt; <code>{ciphertext, bits}</code></td></tr>
-                <tr><td><code>POST /api/rsa/decrypt</code></td><td><code>decrypt_pk</code></td><td><code>{private_key, ciphertext, password, kdf}</code> -&gt; <code>{plaintext}</code></td></tr>
-                <tr><td><code>POST /api/rsa/sign</code></td><td><code>sign</code></td><td><code>{private_key, message, password, kdf, group}</code> -&gt; <code>{signature}</code></td></tr>
-                <tr><td><code>POST /api/rsa/verify</code></td><td><code>verify</code></td><td><code>{public_key, message, signature}</code> -&gt; <code>{valid, bits}</code></td></tr>
-                <tr><td><code>POST /api/jwt/keygen</code></td><td><code>SinhaKey.generate</code></td><td><code>{kid, group}</code> -&gt; <code>{key, kid, fingerprint, key_id}</code></td></tr>
-                <tr><td><code>POST /api/jwt/derive</code></td><td><code>SinhaKey.derive</code></td><td><code>{key, context, kid, group}</code> -&gt; <code>{key, fingerprint}</code></td></tr>
-                <tr><td><code>POST /api/jwt/encode</code></td><td><code>jwt.encode</code></td><td><code>{claims, key, mode, encoding, alg, expires_in, iss, sub, aud, jti}</code></td></tr>
-                <tr><td><code>POST /api/jwt/decode</code></td><td><code>jwt.decode_complete</code></td><td><code>{token, key, keys, encryption_key, iss, aud, sub, require_exp}</code></td></tr>
-                <tr><td><code>POST /api/jwt/inspect</code></td><td><code>jwt.inspect_unverified</code></td><td><code>{token}</code> -&gt; <code>{kind, encoding, header, claims, verified}</code></td></tr>
-                <tr><td><code>POST /api/jwt/recode</code></td><td><code>jwt.recode</code></td><td><code>{token, encoding}</code> -&gt; <code>{token, encoding}</code></td></tr>
-              </tbody>
-            </table>
+            <div class="table-scroll" role="region" aria-label="API endpoints table" tabindex="0">
+              <table class="doc-table">
+                <thead>
+                  <tr><th>Endpoint</th><th>Function</th><th>Inputs / Notes</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>GET /health</code></td><td>Health</td><td>Service status &amp; version</td></tr>
+                  <tr><td><code>GET /api/info</code></td><td>Metadata</td><td>Alphabet, constants, server limits</td></tr>
+                  <tr><td><code>GET /api/docs</code></td><td>Catalog</td><td>Machine-readable JSON endpoint list</td></tr>
+                  <tr><td><code>GET /api/csrf-token</code></td><td>CSRF</td><td>Sets session cookie, returns <code>csrf_token</code></td></tr>
+                  <tr><td><code>POST /api/keygen</code></td><td><code>generate_key</code></td><td><code>{group}</code> -&gt; <code>{key, bits, letters}</code></td></tr>
+                  <tr><td><code>POST /api/passphrase</code></td><td><code>generate_passphrase</code></td><td><code>{bits, per_word}</code> -&gt; <code>{passphrase, estimated_bits}</code></td></tr>
+                  <tr><td><code>POST /api/password/check</code></td><td><code>estimate_entropy</code></td><td><code>{password}</code> -&gt; entropy &amp; crack times</td></tr>
+                  <tr><td><code>POST /api/password/crack-time</code></td><td><code>crack_time</code></td><td><code>{bits, guesses_per_sec}</code> -&gt; formatted duration</td></tr>
+                  <tr><td><code>POST /api/encrypt</code></td><td><code>encrypt</code></td><td><code>{mode, plaintext, key, password, group, logn, passes, unsafe_low_cost, allow_weak}</code></td></tr>
+                  <tr><td><code>POST /api/decrypt</code></td><td><code>decrypt</code></td><td><code>{mode, ciphertext, key, password, logn, passes, unsafe_low_cost}</code></td></tr>
+                  <tr><td><code>POST /api/encrypt-file</code></td><td><code>encrypt (bytes)</code></td><td>Multipart <code>file</code> + mode/key/password -&gt; <code>.sinha.txt</code></td></tr>
+                  <tr><td><code>POST /api/decrypt-file</code></td><td><code>decrypt (bytes)</code></td><td>Multipart <code>file</code> + mode/key/password -&gt; raw bytes</td></tr>
+                  <tr><td><code>POST /api/hash</code></td><td><code>sinha_hash</code></td><td><code>{text, letters, group, normalize}</code></td></tr>
+                  <tr><td><code>POST /api/hash-verify</code></td><td>Hash Verify</td><td><code>{text, hash, letters, group, normalize}</code> -&gt; <code>{valid}</code></td></tr>
+                  <tr><td><code>POST /api/hash-file</code></td><td><code>sinha_hash (bytes)</code></td><td>Multipart <code>file</code> + <code>letters</code>, <code>group</code></td></tr>
+                  <tr><td><code>POST /api/fingerprint</code></td><td><code>fingerprint</code></td><td><code>{text, letters}</code> -&gt; short comparable tag</td></tr>
+                  <tr><td><code>POST /api/mac</code></td><td><code>sinha_mac</code></td><td><code>{key, text, letters}</code> -&gt; <code>{mac}</code></td></tr>
+                  <tr><td><code>POST /api/mac-verify</code></td><td><code>mac_verify</code></td><td><code>{key, text, tag, letters}</code> -&gt; <code>{valid}</code></td></tr>
+                  <tr><td><code>POST /api/roll/hash</code></td><td><code>SinhaRoll.hash</code></td><td><code>{seed, text, buckets}</code> -&gt; <code>{hash, bucket}</code></td></tr>
+                  <tr><td><code>POST /api/roll/bucket</code></td><td><code>SinhaRoll.bucket</code></td><td><code>{seed, text, buckets}</code> -&gt; <code>{bucket}</code></td></tr>
+                  <tr><td><code>POST /api/roll/find</code></td><td><code>SinhaRoll.find_all</code></td><td><code>{seed, text, pattern}</code> -&gt; <code>{positions, count}</code></td></tr>
+                  <tr><td><code>POST /api/check/letters</code></td><td><code>check_letters</code></td><td><code>{text}</code> -&gt; 2-letter GF(2⁶) suffix</td></tr>
+                  <tr><td><code>POST /api/check/encode</code></td><td><code>with_check</code></td><td><code>{text}</code> -&gt; <code>{encoded, check}</code></td></tr>
+                  <tr><td><code>POST /api/check/verify</code></td><td><code>verify_check</code></td><td><code>{text}</code> -&gt; <code>{valid}</code></td></tr>
+                  <tr><td><code>POST /api/check/correct</code></td><td><code>correct_check</code></td><td><code>{text}</code> -&gt; <code>{corrected, status}</code></td></tr>
+                  <tr><td><code>POST /api/kdf/derive</code></td><td><code>derive_key</code></td><td><code>{password, salt, logn, passes}</code> -&gt; <code>{key_hex, key_letters}</code></td></tr>
+                  <tr><td><code>POST /api/xof</code></td><td><code>xof</code></td><td><code>{data, outlen, domain}</code> -&gt; <code>{hex, letters}</code></td></tr>
+                  <tr><td><code>POST /api/rsa/keygen</code></td><td><code>generate_keypair</code></td><td><code>{bits, password, kdf, scrypt_logn, unsafe_small}</code></td></tr>
+                  <tr><td><code>POST /api/rsa/fingerprint</code></td><td><code>key_fingerprint</code></td><td><code>{public_key, letters, group}</code> -&gt; <code>{fingerprint, bits}</code></td></tr>
+                  <tr><td><code>POST /api/rsa/encrypt</code></td><td><code>encrypt_pk</code></td><td><code>{public_key, plaintext, group}</code> -&gt; <code>{ciphertext, bits}</code></td></tr>
+                  <tr><td><code>POST /api/rsa/decrypt</code></td><td><code>decrypt_pk</code></td><td><code>{private_key, ciphertext, password, kdf}</code> -&gt; <code>{plaintext}</code></td></tr>
+                  <tr><td><code>POST /api/rsa/sign</code></td><td><code>sign</code></td><td><code>{private_key, message, password, kdf, group}</code> -&gt; <code>{signature}</code></td></tr>
+                  <tr><td><code>POST /api/rsa/verify</code></td><td><code>verify</code></td><td><code>{public_key, message, signature}</code> -&gt; <code>{valid, bits}</code></td></tr>
+                  <tr><td><code>POST /api/jwt/keygen</code></td><td><code>SinhaKey.generate</code></td><td><code>{kid, group}</code> -&gt; <code>{key, kid, fingerprint, key_id}</code></td></tr>
+                  <tr><td><code>POST /api/jwt/derive</code></td><td><code>SinhaKey.derive</code></td><td><code>{key, context, kid, group}</code> -&gt; <code>{key, fingerprint}</code></td></tr>
+                  <tr><td><code>POST /api/jwt/encode</code></td><td><code>jwt.encode</code></td><td><code>{claims, key, mode, encoding, alg, expires_in, iss, sub, aud, jti}</code></td></tr>
+                  <tr><td><code>POST /api/jwt/decode</code></td><td><code>jwt.decode_complete</code></td><td><code>{token, key, keys, encryption_key, iss, aud, sub, require_exp}</code></td></tr>
+                  <tr><td><code>POST /api/jwt/inspect</code></td><td><code>jwt.inspect_unverified</code></td><td><code>{token}</code> -&gt; <code>{kind, encoding, header, claims, verified}</code></td></tr>
+                  <tr><td><code>POST /api/jwt/recode</code></td><td><code>jwt.recode</code></td><td><code>{token, encoding}</code> -&gt; <code>{token, encoding}</code></td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>

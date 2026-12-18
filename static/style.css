@@ -33,6 +33,7 @@ input, textarea, select, button {
 
 html {
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 img {
@@ -46,6 +47,8 @@ button {
   background: none;
   border: none;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* ---- Design tokens --------------------------------------------------------
@@ -150,6 +153,7 @@ body {
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 h1, h2, h3 {
@@ -209,12 +213,13 @@ code {
 .container {
   max-width: 1180px;
   margin-inline: auto;
-  padding-inline: 20px;
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
 }
 
 main.container {
   padding-top: 28px;
-  padding-bottom: 64px;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
 }
 
 /* ---- Topbar --------------------------------------------------------------
@@ -232,13 +237,18 @@ main.container {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
-  padding-block: 18px;
+  padding-top: max(18px, env(safe-area-inset-top));
+  padding-bottom: 18px;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
+}
+
+.brand > div {
   min-width: 0;
 }
 
@@ -270,6 +280,7 @@ main.container {
   font-size: 0.78rem;
   font-family: var(--font-mono);
   margin-top: 2px;
+  overflow-wrap: anywhere;
 }
 
 .row-gap {
@@ -287,36 +298,6 @@ main.container {
   flex-wrap: wrap;
 }
 
-.security-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: #CFE8DA;
-  background: rgba(63, 190, 139, 0.14);
-  border: 1px solid rgba(63, 190, 139, 0.35);
-  border-radius: var(--radius-pill);
-  padding: 7px 14px;
-  white-space: nowrap;
-}
-
-.security-pill::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 0 rgba(63, 190, 139, 0.55);
-  animation: pulse-dot 2.4s ease-out infinite;
-}
-
-@keyframes pulse-dot {
-  0%   { box-shadow: 0 0 0 0 rgba(63, 190, 139, 0.55); }
-  70%  { box-shadow: 0 0 0 6px rgba(63, 190, 139, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(63, 190, 139, 0); }
-}
-
 #btn-wipe-secrets.btn-secondary {
   color: #F0D8DE;
   border-color: rgba(240, 216, 222, 0.35);
@@ -329,36 +310,22 @@ main.container {
   color: #FCEAE8;
 }
 
-/* ---- Notice banner -------------------------------------------------------- */
-.notice-banner {
-  margin-top: 22px;
-  padding: 14px 18px;
-  background: var(--gold-soft);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--gold);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  font-size: 0.86rem;
-  line-height: 1.6;
-}
-
-.notice-banner strong {
-  color: var(--text);
-}
-
 /* ---- Tabs ------------------------------------------------------------------
    Segmented, underline-active control. Scrolls horizontally on narrow
    screens rather than wrapping, so the active tab is always a clean row.
    -------------------------------------------------------------------------- */
 .tabs {
-  margin-top: 22px;
+  margin-top: 0;
   display: flex;
   flex-wrap: nowrap;
-  gap: 2px;
+  gap: 4px;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 8px;
 }
 
 .tabs::-webkit-scrollbar {
@@ -366,19 +333,32 @@ main.container {
 }
 
 .tab {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   white-space: nowrap;
-  padding: 10px 8px;
+  min-height: 42px;
+  padding: 10px 12px;
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-muted);
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
 .tab:hover {
   color: var(--text);
+}
+
+.tab:active {
+  color: var(--maroon);
+  background: var(--maroon-soft);
 }
 
 .tab.active {
@@ -426,6 +406,13 @@ main.container {
 .grid-3 {
   display: grid;
   gap: 20px;
+}
+
+.grid-2 > *,
+.grid-3 > *,
+.card,
+.stack > * {
+  min-width: 0;
 }
 
 .grid-2 {
@@ -518,6 +505,8 @@ textarea {
   border-radius: var(--radius-sm);
   padding: 9px 12px;
   width: 100%;
+  min-width: 0;
+  min-height: 42px;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
@@ -596,11 +585,12 @@ input[type="file"]::file-selector-button:hover {
   gap: 8px;
   font-weight: 500;
   color: var(--text-muted);
+  cursor: pointer;
 }
 
 .checkbox-label input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   accent-color: var(--maroon);
   flex-shrink: 0;
 }
@@ -638,6 +628,9 @@ textarea[readonly]:focus {
   border-radius: var(--radius-sm);
   padding: 10px 18px;
   white-space: nowrap;
+  max-width: 100%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
@@ -703,13 +696,16 @@ form > button[type="submit"] {
   padding: 14px 16px;
   white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: anywhere;
+  max-width: 100%;
   min-height: 1.6em;
 }
 
 /* ---- Footer -------------------------------------------------------------------- */
 .footer {
   border-top: 1px solid var(--border);
-  padding-block: 22px;
+  padding-top: 22px;
+  padding-bottom: calc(22px + env(safe-area-inset-bottom));
   margin-top: 40px;
 }
 
@@ -726,7 +722,8 @@ form > button[type="submit"] {
 .footer-links {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .footer-links a {
@@ -750,6 +747,7 @@ form > button[type="submit"] {
   border-radius: var(--radius-pill);
   padding: 4px 10px;
   white-space: nowrap;
+  max-width: 100%;
 }
 
 .doc-table {
@@ -763,6 +761,15 @@ form > button[type="submit"] {
   text-align: left;
   padding: 8px 10px;
   border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 
 .doc-table th {
@@ -781,6 +788,7 @@ form > button[type="submit"] {
 .pkg-meta {
   color: var(--text-muted);
   font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }
 
 /* ---- API CTA bar above footer & Popup Modal ------------------------------------ */
@@ -869,9 +877,54 @@ body.modal-open {
 }
 
 /* ---- Responsive tweaks ---------------------------------------------------------- */
+@media (max-width: 860px) {
+  .table-scroll .doc-table {
+    min-width: 520px;
+  }
+}
+
+@media (pointer: coarse) {
+  .tab,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost {
+    min-height: 44px;
+  }
+
+  .btn-ghost {
+    padding: 8px 8px;
+  }
+
+  .checkbox-label {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 640px) {
   .container {
-    padding-inline: 16px;
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+
+  main.container {
+    padding-top: 16px;
+    padding-bottom: calc(48px + env(safe-area-inset-bottom));
+  }
+
+  .topbar-inner {
+    gap: 10px;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: 12px;
+  }
+
+  .brand {
+    gap: 10px;
+  }
+
+  .brand-badge {
+    width: 40px;
+    height: 40px;
+    font-size: 0.95rem;
   }
 
   .brand h1 {
@@ -882,16 +935,102 @@ body.modal-open {
     font-size: 0.72rem;
   }
 
+  .tabs {
+    gap: 2px;
+    scroll-padding-inline: 4px;
+  }
+
+  .tab {
+    min-height: 44px;
+    padding: 11px 12px;
+    font-size: 0.8rem;
+  }
+
+  .panel {
+    margin-top: 18px;
+  }
+
+  .grid-2,
+  .grid-3 {
+    gap: 14px;
+  }
+
   .card {
-    padding: 18px;
+    padding: 16px;
+    border-radius: 14px;
   }
 
-  .topbar-inner {
-    padding-block: 14px;
+  .row-gap,
+  .row-between {
+    gap: 8px;
   }
 
-  main.container {
-    padding-top: 20px;
+  .btn-primary,
+  .btn-secondary {
+    padding: 10px 16px;
+    min-height: 44px;
+  }
+
+  .btn-ghost {
+    min-height: 44px;
+    padding: 8px 8px;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  input[type="file"],
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 44px;
+    max-width: 100%;
+  }
+
+  .checkbox-label {
+    min-height: 44px;
+    padding: 4px 0;
+  }
+
+  .module-pill {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .code-out {
+    padding: 12px;
+    font-size: 0.78rem;
+  }
+
+  .table-scroll .doc-table {
+    min-width: 500px;
+  }
+
+  .api-cta-inner {
+    padding: 14px;
+  }
+
+  .modal {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-right: max(10px, env(safe-area-inset-right));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-left: max(10px, env(safe-area-inset-left));
+  }
+
+  .modal-dialog {
+    max-height: calc(100vh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border-radius: 14px;
+  }
+
+  .modal-header {
+    padding: 12px 14px;
+  }
+
+  .modal-body {
+    padding: 14px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
   }
 
   .footer-inner {
@@ -900,8 +1039,38 @@ body.modal-open {
   }
 }
 
+@media (max-width: 480px) {
+  .btn-primary,
+  .btn-secondary {
+    white-space: normal;
+  }
+
+  form .row-gap > .btn-primary,
+  form .row-gap > .btn-secondary {
+    flex: 1 1 auto;
+  }
+}
+
 @media (max-width: 420px) {
+  .container {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
   .brand .subtitle {
     display: none;
+  }
+
+  .card {
+    padding: 14px;
+  }
+
+  .tab {
+    font-size: 0.78rem;
+    padding: 11px 10px;
+  }
+
+  #btn-wipe-secrets.btn-secondary {
+    padding: 8px 12px;
   }
 }

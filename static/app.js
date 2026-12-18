@@ -120,18 +120,60 @@
   });
 
   // Tabs
-  document.querySelectorAll(".tab").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.tab;
-      document.querySelectorAll(".tab").forEach((t) => {
-        t.classList.toggle("active", t === btn);
-        t.setAttribute("aria-selected", t === btn ? "true" : "false");
-      });
-      document.querySelectorAll(".panel").forEach((p) => {
-        p.classList.toggle("active", p.id === `tab-${target}`);
-      });
+  const tabsNav = document.querySelector(".tabs");
+  const tabButtons = Array.from(document.querySelectorAll(".tab"));
+  const tabPanels = Array.from(document.querySelectorAll(".panel"));
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function centerTab(btn) {
+    if (!tabsNav) return;
+    const navRect = tabsNav.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    const targetLeft = tabsNav.scrollLeft + (btnRect.left - navRect.left) - (tabsNav.clientWidth - btnRect.width) / 2;
+    const left = Math.max(0, targetLeft);
+    const behavior = prefersReducedMotion ? "auto" : "smooth";
+    if (typeof tabsNav.scrollTo === "function") {
+      tabsNav.scrollTo({ left, behavior });
+    } else {
+      tabsNav.scrollLeft = left;
+    }
+  }
+
+  function activateTab(btn, { center = true } = {}) {
+    const target = btn.dataset.tab;
+    tabButtons.forEach((t) => {
+      const active = t === btn;
+      t.classList.toggle("active", active);
+      t.setAttribute("aria-selected", active ? "true" : "false");
+      t.tabIndex = active ? 0 : -1;
+    });
+    tabPanels.forEach((p) => {
+      p.classList.toggle("active", p.id === `tab-${target}`);
+    });
+    if (center) centerTab(btn);
+  }
+
+  tabButtons.forEach((btn, index) => {
+    btn.addEventListener("click", () => activateTab(btn));
+    btn.addEventListener("keydown", (event) => {
+      let nextIndex = index;
+      if (event.key === "ArrowRight") nextIndex = (index + 1) % tabButtons.length;
+      else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
+      else if (event.key === "Home") nextIndex = 0;
+      else if (event.key === "End") nextIndex = tabButtons.length - 1;
+      else return;
+      event.preventDefault();
+      tabButtons[nextIndex].focus({ preventScroll: true });
+      activateTab(tabButtons[nextIndex]);
     });
   });
+
+  const initiallyActiveTab = tabButtons.find((btn) => btn.classList.contains("active")) || tabButtons[0];
+  if (initiallyActiveTab) {
+    tabButtons.forEach((btn) => {
+      btn.tabIndex = btn === initiallyActiveTab ? 0 : -1;
+    });
+  }
 
   // Copy buttons
   document.querySelectorAll(".copy-btn").forEach((btn) => {
