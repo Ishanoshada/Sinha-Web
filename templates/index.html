@@ -110,6 +110,7 @@
       <button class="tab" data-tab="keys" role="tab" aria-selected="false">Keys &amp; Password</button>
       <button class="tab" data-tab="hash" role="tab" aria-selected="false">Hash &amp; MAC</button>
       <button class="tab" data-tab="rollcheck" role="tab" aria-selected="false">Roll &amp; GF(2⁶) Check</button>
+      <button class="tab" data-tab="packages" role="tab" aria-selected="false">Packages</button>
       <button class="tab" data-tab="docs-cipher" role="tab" aria-selected="false">Docs: Encrypt &amp; Decrypt</button>
       <button class="tab" data-tab="docs-math" role="tab" aria-selected="false">Docs: Hash &amp; Math</button>
     </nav>
@@ -797,6 +798,80 @@
             </div>
           </form>
           <pre id="check-out" class="code-out">Encode, verify, or typo-correction output will appear here.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Packages: Install & Use -->
+    <section id="tab-packages" class="panel">
+      <div class="grid-2">
+        <div class="card stack">
+          <div class="row-between">
+            <h2>Python (PyPI)</h2>
+            <span class="module-pill">Sinha</span>
+          </div>
+          <pre class="code-out"># Install
+pip install Sinha
+
+# Use
+from sinha import generate_key, encrypt, decrypt
+
+key = generate_key()
+token = encrypt("Hello, Sinha!", key=key)
+print(decrypt(token, key=key))</pre>
+          <p class="pkg-meta"><a href="https://pypi.org/project/Sinha/" target="_blank" rel="noopener noreferrer">PyPI</a> | <a href="https://github.com/Ishanoshada/Sinha" target="_blank" rel="noopener noreferrer">Source</a></p>
+        </div>
+
+        <div class="card stack">
+          <div class="row-between">
+            <h2>Node.js (npm)</h2>
+            <span class="module-pill">@ishanoshada/sinha</span>
+          </div>
+          <pre class="code-out">// Install
+npm install @ishanoshada/sinha
+
+// Use (ES module)
+import { generateKey, encrypt, decrypt } from "@ishanoshada/sinha";
+
+const key = generateKey();
+const token = encrypt("Hello, Sinha!", { key });
+console.log(decrypt(token, { key }));</pre>
+          <p class="pkg-meta"><a href="https://www.npmjs.com/package/@ishanoshada/sinha" target="_blank" rel="noopener noreferrer">npm</a> | <a href="https://github.com/Ishanoshada/Sinha-Node" target="_blank" rel="noopener noreferrer">Source</a></p>
+        </div>
+
+        <div class="card stack">
+          <div class="row-between">
+            <h2>Go (Go module)</h2>
+            <span class="module-pill">Sinha-GoLang</span>
+          </div>
+          <pre class="code-out">// Install
+go get github.com/Ishanoshada/Sinha-GoLang
+
+// Use
+import sinha "github.com/Ishanoshada/Sinha-GoLang"
+
+key, _ := sinha.GenerateKey(11)
+token, _ := sinha.Encrypt("Hello, Sinha!", sinha.Config{Key: &amp;key})
+plain, _ := sinha.DecryptString(token, sinha.Config{Key: &amp;key})</pre>
+          <p class="pkg-meta"><a href="https://pkg.go.dev/github.com/Ishanoshada/Sinha-GoLang" target="_blank" rel="noopener noreferrer">pkg.go.dev</a> | <a href="https://github.com/Ishanoshada/Sinha-GoLang" target="_blank" rel="noopener noreferrer">Source</a></p>
+        </div>
+
+        <div class="card stack">
+          <div class="row-between">
+            <h2>Rust (crates.io)</h2>
+            <span class="module-pill">sinha</span>
+          </div>
+          <pre class="code-out">// Install
+cargo add sinha
+
+// Use
+use sinha::{cipher::SinhaCipher, encoding::generate_key};
+
+let key = generate_key(8);
+let cipher = SinhaCipher::new(None).with_key(&amp;key);
+let token = cipher.encrypt(b"Hello, Sinha!", 8).unwrap();
+println!("{}", cipher.decrypt_str(&amp;token).unwrap());</pre>
+          <p class="pkg-meta"><a href="https://crates.io/crates/sinha" target="_blank" rel="noopener noreferrer">crates.io</a> | <a href="https://github.com/Ishanoshada/Sinha-Rust" target="_blank" rel="noopener noreferrer">Source</a></p>
         </div>
       </div>
     </section>

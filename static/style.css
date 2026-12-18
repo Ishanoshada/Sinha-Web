@@ -778,6 +778,11 @@ form > button[type="submit"] {
   font-size: 0.78rem;
 }
 
+.pkg-meta {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
 /* ---- API CTA bar above footer & Popup Modal ------------------------------------ */
 .api-cta-bar {
   margin-top: 32px;

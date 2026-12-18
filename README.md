@@ -4,6 +4,8 @@ A web-hardened Flask web application and REST API for **Sinha (`v1.2.0`)** - a z
 
 - **Live Web App & API:** [https://sinha.ishanoshada.com/](https://sinha.ishanoshada.com/)
 - **Core Package Repository:** [github.com/ishanoshada/Sinha](https://github.com/ishanoshada/Sinha)
+- **Language Packages:** [PyPI](https://pypi.org/project/Sinha/) | [npm](https://www.npmjs.com/package/@ishanoshada/sinha) | [Go](https://pkg.go.dev/github.com/Ishanoshada/Sinha-GoLang) | [crates.io](https://crates.io/crates/sinha)
+- **Language Repositories:** [Python](https://github.com/Ishanoshada/Sinha) | [Node.js](https://github.com/Ishanoshada/Sinha-Node) | [Go](https://github.com/Ishanoshada/Sinha-GoLang) | [Rust](https://github.com/Ishanoshada/Sinha-Rust)
 - **Author:** [github.com/ishanoshada](https://github.com/ishanoshada)
 
 > **Security & Research Notice:** `sinha` is an experimental cryptographic toolkit that has not received independent third-party cryptanalysis. Server processing is strictly stateless (keys, passwords, files, and plaintexts are processed in memory only and never persisted or logged). For interactive web responsiveness, Password/Dual modes default to reduced ROMix KDF cost (`logn <= 14`); prefer **Key Mode** (256-bit Sinhala key) for instant full-strength keys.
@@ -13,19 +15,20 @@ A web-hardened Flask web application and REST API for **Sinha (`v1.2.0`)** - a z
 ## Table of Contents
 
 1. [Web UI Tabs & Capabilities](#web-ui-tabs--capabilities)
-2. [Project Structure](#project-structure)
-3. [Web Security Architecture](#web-security-architecture)
-4. [Environment Configuration](#environment-configuration)
-5. [Local Installation & Running](#local-installation--running)
-6. [Vercel Serverless Deployment](#vercel-serverless-deployment)
-7. [REST API Reference (`https://sinha.ishanoshada.com/`)](#rest-api-reference-httpssinhaishanoshadacom)
-8. [Testing](#testing)
+2. [Package Quick Start](#package-quick-start)
+3. [Project Structure](#project-structure)
+4. [Web Security Architecture](#web-security-architecture)
+5. [Environment Configuration](#environment-configuration)
+6. [Local Installation & Running](#local-installation--running)
+7. [Vercel Serverless Deployment](#vercel-serverless-deployment)
+8. [REST API Reference (`https://sinha.ishanoshada.com/`)](#rest-api-reference-httpssinhaishanoshadacom)
+9. [Testing](#testing)
 
 ---
 
 ## Web UI Tabs & Capabilities
 
-The single-page interface (`templates/index.html` + `static/app.js` + `static/style.css`) exposes nine tabs plus the API Docs modal:
+The single-page interface (`templates/index.html` + `static/app.js` + `static/style.css`) exposes ten tabs plus the API Docs modal:
 
 1. **Encrypt / Decrypt**
    - Supports **Key** (256-bit 44-letter Sinhala key), **Password** (memory-hard ROMix KDF), and **Dual (Password + Key)** modes.
@@ -52,8 +55,60 @@ The single-page interface (`templates/index.html` + `static/app.js` + `static/st
    - Mathematical formulas, Padme bucketing rules, duplex sponge AEAD wrap, wire format (`salt || nonce || C || T`), and module mapping (`sinha.cipher`, `sinha.kdf`, `sinha.rsa`, `sinha.jwt`).
 9. **Docs: Hash & Math**
    - Finite-field arithmetic (`GF(2^8)` `0x11D`, `GF(2^6)` `0x43`), S-box & Cauchy MDS matrix, `SinhaPerm` 12-round SPN, sponge domain table (`4..20`), `SinhaHash`, `SinhaRoll`, and `SinhaCheck`.
+10. **Packages**
+    - Short install commands and quick-start usage snippets for **Python (PyPI)**, **Node.js (npm)**, **Go (`Sinha-GoLang`)**, and **Rust (`sinha`)** with registry and source links.
 - **API Docs (modal above footer)**
   - Interactive-ready reference for calling `https://sinha.ishanoshada.com/` with `curl`, Python `requests`, and `multipart/form-data`.
+
+---
+
+## Package Quick Start
+
+All four packages share the same wire format and interoperate.
+
+| Language | Package | Install | Source |
+| :--- | :--- | :--- | :--- |
+| Python | [PyPI: Sinha](https://pypi.org/project/Sinha/) | `pip install Sinha` | [Sinha](https://github.com/Ishanoshada/Sinha) |
+| Node.js | [npm: @ishanoshada/sinha](https://www.npmjs.com/package/@ishanoshada/sinha) | `npm install @ishanoshada/sinha` | [Sinha-Node](https://github.com/Ishanoshada/Sinha-Node) |
+| Go | [pkg.go.dev: Sinha-GoLang](https://pkg.go.dev/github.com/Ishanoshada/Sinha-GoLang) | `go get github.com/Ishanoshada/Sinha-GoLang` | [Sinha-GoLang](https://github.com/Ishanoshada/Sinha-GoLang) |
+| Rust | [crates.io: sinha](https://crates.io/crates/sinha) | `cargo add sinha` | [Sinha-Rust](https://github.com/Ishanoshada/Sinha-Rust) |
+
+**Python**
+```python
+from sinha import generate_key, encrypt, decrypt
+
+key = generate_key()
+token = encrypt("Hello, Sinha!", key=key)
+print(decrypt(token, key=key))
+```
+
+**Node.js**
+```js
+import { generateKey, encrypt, decrypt } from "@ishanoshada/sinha";
+
+const key = generateKey();
+const token = encrypt("Hello, Sinha!", { key });
+console.log(decrypt(token, { key }));
+```
+
+**Go**
+```go
+import sinha "github.com/Ishanoshada/Sinha-GoLang"
+
+key, _ := sinha.GenerateKey(11)
+token, _ := sinha.Encrypt("Hello, Sinha!", sinha.Config{Key: &key})
+plain, _ := sinha.DecryptString(token, sinha.Config{Key: &key})
+```
+
+**Rust**
+```rust
+use sinha::{cipher::SinhaCipher, encoding::generate_key};
+
+let key = generate_key(8);
+let cipher = SinhaCipher::new(None).with_key(&key);
+let token = cipher.encrypt(b"Hello, Sinha!", 8).unwrap();
+println!("{}", cipher.decrypt_str(&token).unwrap());
+```
 
 ---
 

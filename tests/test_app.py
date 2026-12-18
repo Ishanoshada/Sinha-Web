@@ -74,6 +74,12 @@ def test_security_headers_and_csp(client):
     assert 'data-tab="jwt"' in html
     assert 'data-tab="docs-cipher"' in html
     assert 'data-tab="docs-math"' in html
+    assert 'data-tab="packages"' in html
+    assert 'id="tab-packages"' in html
+    assert 'https://pypi.org/project/Sinha/' in html
+    assert 'https://www.npmjs.com/package/@ishanoshada/sinha' in html
+    assert 'https://pkg.go.dev/github.com/Ishanoshada/Sinha-GoLang' in html
+    assert 'https://crates.io/crates/sinha' in html
     assert 'id="btn-open-api-docs"' in html
     assert 'id="api-docs-modal"' in html
     assert 'id="tab-rsa"' in html
